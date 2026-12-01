@@ -528,6 +528,17 @@
   .ios-hint span{flex:1;min-width:0}
   .ios-hint svg{display:inline-block;width:18px;height:18px;vertical-align:-4px;fill:none;stroke:var(--accent-2);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
   .ios-hint button{flex:none;height:34px;padding:0 14px;border-radius:11px;background:rgba(255,255,255,.1);color:var(--text);font-weight:700;font-size:13.5px}
+  .inst{position:fixed;inset:0;z-index:9500;display:flex;align-items:center;justify-content:center;padding:20px;color:#fff;overflow:auto;background:#0B1F3A;background-image:radial-gradient(120% 60% at 50% -10%,#1B4079 0%,#0B1F3A 62%)}
+  .inst-card{width:100%;max-width:440px;display:flex;flex-direction:column;gap:14px;text-align:center;padding:30px 24px 22px;border-radius:28px;background:rgba(19,44,82,.55);border:1px solid rgba(255,255,255,.09);box-shadow:0 24px 60px rgba(0,0,0,.38);animation:lgin .45s cubic-bezier(.2,.8,.2,1) both}
+  .inst-logo{width:84px;height:84px;margin:0 auto;border-radius:22px;filter:drop-shadow(0 10px 26px rgba(0,0,0,.4))}
+  .inst-card h2{font-family:'Nunito','Manrope',system-ui,sans-serif;font-size:28px;font-weight:800;line-height:1.15}
+  .inst-card h2 .is{color:var(--accent)}
+  .inst-s{font-size:14px;line-height:1.5;color:#9FB4D2}
+  .inst-go{height:54px;border-radius:16px;background:linear-gradient(135deg,var(--accent-2),var(--accent));color:#fff;font-weight:700;font-size:16px;box-shadow:0 10px 26px rgba(224,101,63,.32)}
+  .inst-go:disabled{opacity:.55;box-shadow:none}
+  .inst-msg{min-height:20px;font-size:13.5px;line-height:1.55;color:#C9D6EA;text-align:left}
+  .inst-msg b{color:#fff}
+  .inst-skip{height:40px;font-size:14px;font-weight:600;color:#9FB4D2;text-decoration:underline}
   .upd{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 84px);z-index:60;max-width:460px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:10px 10px 10px 16px;border-radius:16px;background:var(--surf-2);border:1px solid var(--accent);box-shadow:0 10px 30px rgba(0,0,0,.35);font-size:14px;animation:lgin .3s ease both}
   .upd span{flex:1;min-width:0}
   .upd button{flex:none;height:36px;padding:0 16px;border-radius:11px;background:linear-gradient(135deg,var(--accent-2),var(--accent));color:#fff;font-weight:700;font-size:14px}
@@ -631,7 +642,7 @@
 
 <script>
 const API_URL = "https://script.google.com/macros/s/AKfycbzKkILKbtOGQ7_HhU7vhhCs0qQh2lte0eSDHdD7qWY-Z-zG8p7DrCDFga7nSV84vHtgvw/exec";
-const APP_VERSION = "1.17.1";
+const APP_VERSION = "1.18.1";
 
 /* ---------- utilità ---------- */
 const $ = s => document.querySelector(s);
@@ -2142,6 +2153,47 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden){ wzP
       document.body.appendChild(d);
     }, 1500);
   }, 800);
+})();
+
+/* ---------- «Installa sul desktop»: si apre dal pulsante del sito Google (indirizzo dell'app + ?installa=1) ----------
+   Il browser non permette di creare il collegamento in silenzio: serve un clic dell'utente e la conferma del browser.
+   Questa pagina serve proprio a questo (Edge/Chrome su PC). Senza ?installa=1 non compare mai. */
+(function () {
+  let want = false;
+  try{ want = new URLSearchParams(location.search).get('installa') === '1'; }catch(e){}
+  const desktop = window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches;
+  if (!want || !desktop || location.hostname === 'localhost') return;
+  const standalone = window.matchMedia && matchMedia('(display-mode: standalone)').matches;
+  const framed = window.self !== window.top;   // dentro una pagina di Google Sites (iframe) l'installazione non è possibile
+  const base = location.origin + location.pathname;
+  const box = document.createElement('div'); box.className = 'inst';
+  box.innerHTML = '<div class="inst-card"><img class="inst-logo" src="logo-mark.png" alt="">' +
+    '<h2>Installa NAV <span class="is">IS</span> Siena</h2>' +
+    '<p class="inst-s">Crea il collegamento sul desktop: l\'app si apre in una finestra dedicata, come un programma.</p>' +
+    '<button type="button" class="inst-go" disabled>Preparazione…</button><div class="inst-msg" role="status"></div>' +
+    '<button type="button" class="inst-skip">Apri l\'app nel browser</button></div>';
+  document.body.appendChild(box);
+  const go = box.querySelector('.inst-go'), msg = box.querySelector('.inst-msg'), skip = box.querySelector('.inst-skip');
+  skip.addEventListener('click', () => { box.remove(); try{ history.replaceState(null, '', location.pathname); }catch(e){} });
+  if (standalone){ go.hidden = true; msg.textContent = 'L\'app è già installata su questo PC: stai usando la versione installata.'; skip.textContent = 'Continua'; return; }
+  if (framed){
+    go.disabled = false; go.textContent = 'Apri e installa'; skip.hidden = true;
+    msg.textContent = 'Da questa pagina del sito non si può installare: si apre in una nuova scheda.';
+    go.addEventListener('click', () => window.open(base + '?installa=1', '_blank')); return;
+  }
+  let ev = null, done = false;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); ev = e; go.disabled = false; go.textContent = 'Installa sul desktop'; msg.textContent = ''; });
+  window.addEventListener('appinstalled', () => { done = true; go.disabled = true; go.textContent = 'Installata'; msg.innerHTML = '✓ Fatto! Trovi <b>NAV IS Siena</b> sul desktop e nel menu Start.'; skip.textContent = 'Continua nel browser'; });
+  go.addEventListener('click', async () => {
+    if (!ev) return; go.disabled = true;
+    try{ ev.prompt(); const r = await ev.userChoice; if (r.outcome !== 'accepted') msg.textContent = 'Installazione annullata. Per riprovare ricarica la pagina.'; }catch(e){}
+    ev = null;
+  });
+  setTimeout(() => {
+    if (ev || done) return;
+    go.textContent = 'Installazione non disponibile';
+    msg.innerHTML = 'Il browser non propone l\'installazione automatica. Se l\'hai già installata, aprila dal desktop o dal menu Start. Altrimenti:<br>• <b>Edge</b>: menu ⋯ → App → Installa questo sito come app<br>• <b>Chrome</b>: menu ⋮ → Trasmetti, salva e condividi → Installa pagina come app<br>Firefox e Safari non supportano l\'installazione.';
+  }, 4000);
 })();
 
 /* ---------- data odierna in testata (gg mmmm aaaa) ---------- */
