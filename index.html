@@ -512,6 +512,9 @@
     background:#1F3F6E;color:#fff;font-size:13.5px;font-weight:600;padding:11px 18px;border-radius:99px;box-shadow:0 10px 30px rgba(0,0,0,.4);transition:.25s;white-space:normal;text-align:center;line-height:1.4;max-width:calc(100vw - 32px)}
   #toast.show{opacity:1;transform:translate(-50%,0)}
 
+  .upd{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 84px);z-index:60;max-width:460px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:10px 10px 10px 16px;border-radius:16px;background:var(--surf-2);border:1px solid var(--accent);box-shadow:0 10px 30px rgba(0,0,0,.35);font-size:14px;animation:lgin .3s ease both}
+  .upd span{flex:1;min-width:0}
+  .upd button{flex:none;height:36px;padding:0 16px;border-radius:11px;background:linear-gradient(135deg,var(--accent-2),var(--accent));color:#fff;font-weight:700;font-size:14px}
   /* ===== PC: pagina più larga (da 900px in su; su telefono non cambia nulla) ===== */
   @media (min-width:900px){
     :root{--wide:1040px;--gx:max(18px,calc((100vw - var(--wide)) / 2 + 16px))}
@@ -612,7 +615,7 @@
 
 <script>
 const API_URL = "https://script.google.com/macros/s/AKfycbzKkILKbtOGQ7_HhU7vhhCs0qQh2lte0eSDHdD7qWY-Z-zG8p7DrCDFga7nSV84vHtgvw/exec";
-const APP_VERSION = "1.15.6";
+const APP_VERSION = "1.16.0";
 
 /* ---------- utilità ---------- */
 const $ = s => document.querySelector(s);
@@ -2045,6 +2048,38 @@ document.addEventListener('click', e => {
 }, true);
 wzPending = wzLoad(); renderWzBanner();
 document.addEventListener('visibilitychange', () => { if (!document.hidden){ wzPending = wzLoad(); renderWzBanner(); } });
+
+/* ---------- aggiornamenti automatici (app pubblicata su GitHub Pages) ----------
+   1) il service worker (sw.js) tiene l'app in cache per l'uso offline e a ogni avvio scarica la versione nuova se c'è rete;
+   2) mentre l'app è aperta, ogni tanto controlla la versione online e, se è diversa, propone «Aggiorna». */
+(function () {
+  if ('serviceWorker' in navigator && location.protocol === 'https:' && location.hostname !== 'localhost'){
+    window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+  }
+  const RE = /const\s+APP_VERSION\s*=\s*["']([^"']+)["']/;
+  let last = 0, shown = false;
+  function showUpdate(v){
+    if (shown) return; shown = true;
+    const d = document.createElement('div'); d.className = 'upd'; d.setAttribute('role', 'status');
+    d.innerHTML = '<span>Nuova versione <b>' + esc(v) + '</b> disponibile</span><button type="button">Aggiorna</button>';
+    d.querySelector('button').addEventListener('click', () => { try{ flushNote(); }catch(e){} location.reload(); });
+    document.body.appendChild(d);
+  }
+  async function check(force){
+    if (shown || !navigator.onLine) return;
+    if (!force && Date.now() - last < 10 * 60 * 1000) return;
+    last = Date.now();
+    try{
+      const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) return;
+      const m = RE.exec(await r.text());
+      if (m && m[1] !== APP_VERSION) showUpdate(m[1]);
+    }catch(e){}
+  }
+  setTimeout(() => check(true), 6000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(false); });
+  setInterval(() => check(false), 30 * 60 * 1000);
+})();
 
 /* ---------- data odierna in testata (gg mmmm aaaa) ---------- */
 (function () {
