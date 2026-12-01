@@ -4,6 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#0B1F3A">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="NAV IS Siena">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="color-scheme" content="dark light">
 <script>
 /* tema: applicato prima del primo disegno per evitare lampeggi */
@@ -516,6 +522,10 @@
   @keyframes updin{from{opacity:0;transform:translate(-50%,-10px)}to{opacity:1;transform:translateX(-50%)}}
   .upd-sp{flex:none;width:16px;height:16px;border-radius:50%;border:2.5px solid rgba(255,255,255,.3);border-top-color:var(--accent-2);animation:lgspin .7s linear infinite}
   .upd-ok{flex:none;display:flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:#2BB673;font-style:normal;font-size:11px}
+  .ios-hint{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 84px);z-index:60;max-width:460px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:12px 12px 12px 16px;border-radius:16px;background:var(--surf-2);border:1px solid var(--accent);box-shadow:0 10px 30px rgba(0,0,0,.35);font-size:13.5px;line-height:1.4;animation:lgin .3s ease both}
+  .ios-hint span{flex:1;min-width:0}
+  .ios-hint svg{display:inline-block;width:18px;height:18px;vertical-align:-4px;fill:none;stroke:var(--accent-2);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  .ios-hint button{flex:none;height:34px;padding:0 14px;border-radius:11px;background:rgba(255,255,255,.1);color:var(--text);font-weight:700;font-size:13.5px}
   .upd{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 84px);z-index:60;max-width:460px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:10px 10px 10px 16px;border-radius:16px;background:var(--surf-2);border:1px solid var(--accent);box-shadow:0 10px 30px rgba(0,0,0,.35);font-size:14px;animation:lgin .3s ease both}
   .upd span{flex:1;min-width:0}
   .upd button{flex:none;height:36px;padding:0 16px;border-radius:11px;background:linear-gradient(135deg,var(--accent-2),var(--accent));color:#fff;font-weight:700;font-size:14px}
@@ -619,7 +629,7 @@
 
 <script>
 const API_URL = "https://script.google.com/macros/s/AKfycbzKkILKbtOGQ7_HhU7vhhCs0qQh2lte0eSDHdD7qWY-Z-zG8p7DrCDFga7nSV84vHtgvw/exec";
-const APP_VERSION = "1.16.2";
+const APP_VERSION = "1.17.0";
 
 /* ---------- utilità ---------- */
 const $ = s => document.querySelector(s);
@@ -2112,6 +2122,24 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden){ wzP
   setTimeout(() => check(true), 6000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) check(false); });
   setInterval(() => check(false), 30 * 60 * 1000);
+})();
+
+/* ---------- iPhone/iPad: suggerimento per aggiungere l'app alla schermata Home (solo da Safari, una volta) ---------- */
+(function () {
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+  if (!ios || standalone || location.hostname === 'localhost') return;
+  try{ if (localStorage.getItem('navis_iosHint') === '1') return; }catch(e){}
+  const wait = setInterval(() => {
+    const lg = document.getElementById('login'); if (lg && !lg.hidden) return;   // aspetta che il login sia chiuso
+    clearInterval(wait);
+    setTimeout(() => {
+      const d = document.createElement('div'); d.className = 'ios-hint'; d.setAttribute('role', 'status');
+      d.innerHTML = '<span>Per installare l\'app tocca <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg> poi <b>Aggiungi alla schermata Home</b></span><button type="button">Ok</button>';
+      d.querySelector('button').addEventListener('click', () => { try{ localStorage.setItem('navis_iosHint', '1'); }catch(e){} d.remove(); });
+      document.body.appendChild(d);
+    }, 1500);
+  }, 800);
 })();
 
 /* ---------- data odierna in testata (gg mmmm aaaa) ---------- */
