@@ -512,6 +512,11 @@
     background:#1F3F6E;color:#fff;font-size:13.5px;font-weight:600;padding:11px 18px;border-radius:99px;box-shadow:0 10px 30px rgba(0,0,0,.4);transition:.25s;white-space:normal;text-align:center;line-height:1.4;max-width:calc(100vw - 32px)}
   #toast.show{opacity:1;transform:translate(-50%,0)}
 
+  .upd-run{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);left:50%;transform:translateX(-50%);z-index:10000;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 32px);padding:11px 18px;border-radius:99px;background:#132C52;color:#fff;border:1px solid var(--accent);box-shadow:0 10px 30px rgba(0,0,0,.4);font-size:14px;font-weight:700;white-space:nowrap;animation:updin .3s ease;transition:opacity .35s}
+  .upd-run.out{opacity:0}
+  @keyframes updin{from{opacity:0;transform:translate(-50%,-10px)}to{opacity:1;transform:translateX(-50%)}}
+  .upd-sp{flex:none;width:16px;height:16px;border-radius:50%;border:2.5px solid rgba(255,255,255,.3);border-top-color:var(--accent-2);animation:lgspin .7s linear infinite}
+  .upd-ok{flex:none;display:flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:#2BB673;font-style:normal;font-size:11px}
   .upd{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 84px);z-index:60;max-width:460px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:10px 10px 10px 16px;border-radius:16px;background:var(--surf-2);border:1px solid var(--accent);box-shadow:0 10px 30px rgba(0,0,0,.35);font-size:14px;animation:lgin .3s ease both}
   .upd span{flex:1;min-width:0}
   .upd button{flex:none;height:36px;padding:0 16px;border-radius:11px;background:linear-gradient(135deg,var(--accent-2),var(--accent));color:#fff;font-weight:700;font-size:14px}
@@ -615,7 +620,7 @@
 
 <script>
 const API_URL = "https://script.google.com/macros/s/AKfycbzKkILKbtOGQ7_HhU7vhhCs0qQh2lte0eSDHdD7qWY-Z-zG8p7DrCDFga7nSV84vHtgvw/exec";
-const APP_VERSION = "1.16.0";
+const APP_VERSION = "1.16.1";
 
 /* ---------- utilità ---------- */
 const $ = s => document.querySelector(s);
@@ -2051,19 +2056,48 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden){ wzP
 
 /* ---------- aggiornamenti automatici (app pubblicata su GitHub Pages) ----------
    1) il service worker (sw.js) tiene l'app in cache per l'uso offline e a ogni avvio scarica la versione nuova se c'è rete;
-   2) mentre l'app è aperta, ogni tanto controlla la versione online e, se è diversa, propone «Aggiorna». */
+   2) quando parte una versione diversa da quella usata l'ultima volta, compare un banner «Aggiornamento in corso…» → «App aggiornata»;
+   3) se l'app è aperta da poco e online c'è una versione nuova, si aggiorna da sola con lo stesso banner; più tardi propone «Aggiorna». */
 (function () {
+  const T0 = Date.now(), VKEY = 'navis_lastver', RKEY = 'navis_reload';
   if ('serviceWorker' in navigator && location.protocol === 'https:' && location.hostname !== 'localhost'){
     window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
   }
+  function pill(txt, busy){
+    let d = document.getElementById('upd-run');
+    if (!d){ d = document.createElement('div'); d.id = 'upd-run'; d.className = 'upd-run'; d.setAttribute('role', 'status'); document.body.appendChild(d); }
+    d.classList.remove('out');
+    d.innerHTML = (busy ? '<i class="upd-sp"></i>' : '<i class="upd-ok">✓</i>') + '<span>' + txt + '</span>';
+  }
+  function pillHide(){ const d = document.getElementById('upd-run'); if (!d) return; d.classList.add('out'); setTimeout(() => d.remove(), 400); }
+  function reloadForUpdate(){ try{ flushNote(); }catch(e){} try{ sessionStorage.setItem(RKEY, '1'); }catch(e){} location.reload(); }
+
+  // all'avvio: se la versione in esecuzione è diversa dall'ultima usata, mostra il banner
+  (function announce(){
+    let prev = null, reloaded = false;
+    try{ prev = localStorage.getItem(VKEY); localStorage.setItem(VKEY, APP_VERSION); }catch(e){}
+    try{ reloaded = sessionStorage.getItem(RKEY) === '1'; sessionStorage.removeItem(RKEY); }catch(e){}
+    if (!prev || prev === APP_VERSION) return;
+    const done = () => { pill('App aggiornata alla versione ' + esc(APP_VERSION), false); setTimeout(pillHide, 1800); };
+    if (reloaded){ done(); return; }
+    pill('Aggiornamento in corso… v' + esc(APP_VERSION), true);
+    setTimeout(done, 1800);
+  })();
+
   const RE = /const\s+APP_VERSION\s*=\s*["']([^"']+)["']/;
   let last = 0, shown = false;
   function showUpdate(v){
     if (shown) return; shown = true;
     const d = document.createElement('div'); d.className = 'upd'; d.setAttribute('role', 'status');
     d.innerHTML = '<span>Nuova versione <b>' + esc(v) + '</b> disponibile</span><button type="button">Aggiorna</button>';
-    d.querySelector('button').addEventListener('click', () => { try{ flushNote(); }catch(e){} location.reload(); });
+    d.querySelector('button').addEventListener('click', reloadForUpdate);
     document.body.appendChild(d);
+  }
+  function newVersionFound(v){
+    const ae = document.activeElement, typing = ae && /^(INPUT|TEXTAREA)$/.test(ae.tagName) && ae.value;
+    if (Date.now() - T0 < 25000 && !sheetOpen && !typing){   // app appena aperta: si aggiorna da sola
+      shown = true; pill('Aggiornamento in corso… v' + esc(v), true); setTimeout(reloadForUpdate, 1500);
+    } else showUpdate(v);
   }
   async function check(force){
     if (shown || !navigator.onLine) return;
@@ -2073,7 +2107,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden){ wzP
       const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' });
       if (!r.ok) return;
       const m = RE.exec(await r.text());
-      if (m && m[1] !== APP_VERSION) showUpdate(m[1]);
+      if (m && m[1] !== APP_VERSION) newVersionFound(m[1]);
     }catch(e){}
   }
   setTimeout(() => check(true), 6000);
