@@ -100,6 +100,13 @@
   .field .ic{color:var(--accent-2)}
   .field input{flex:1;min-width:0;height:100%;background:transparent;border:0;outline:0;color:var(--text);font-size:16px}
   .field input::placeholder{color:#6F86A6}
+  .plus{flex:none;width:34px;height:34px;border-radius:11px;background:rgba(224,101,63,.16);color:var(--accent-2);font-size:22px;font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center}
+  .plus:active{background:rgba(224,101,63,.34)}
+  .tfilters{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:440px;margin:12px auto 0}
+  .tf{height:38px;min-width:0;padding:0 4px;border-radius:12px;background:var(--surf);border:1px solid var(--line);color:var(--text);font-size:13px;font-weight:700;transition:background .15s,border-color .15s,color .15s,transform .1s}
+  .tf:active{transform:scale(.97)}
+  .tf.sel{background:rgba(224,101,63,.18);border-color:var(--accent);color:var(--accent-2)}
+  #view-search.in-lines .tfilters{display:none}
   .clear{width:38px;height:38px;border-radius:12px;display:none;align-items:center;justify-content:center;color:var(--muted)}
   .clear.show{display:flex}
   .clear:active{background:rgba(255,255,255,.08)}
@@ -496,7 +503,7 @@
   .chip-r .cq{display:inline-flex;align-items:center;gap:7px;padding:9px 4px 9px 14px;font-size:14px}
   .chip-r .cq .ic{color:var(--muted)}
   .chip-r .cx{display:flex;align-items:center;padding:9px 12px 9px 6px;color:var(--muted)}
-  .dbinfo{display:flex;gap:8px;align-items:flex-start;margin-top:26px;padding:10px 12px;border-radius:12px;background:var(--surf);border:1px solid var(--line);font-size:12.5px;line-height:1.45;color:var(--muted)}
+  .dbinfo{display:flex;gap:8px;align-items:flex-start;margin-top:14px;padding:10px 12px;border-radius:12px;background:var(--surf);border:1px solid var(--line);font-size:12.5px;line-height:1.45;color:var(--muted)}
   .dbinfo .ic{margin-top:1px}
   .dbinfo.warn,body.offline .dbinfo{color:var(--warn);background:rgba(245,184,75,.09);border-color:rgba(245,184,75,.2)}
   .kv.warn{background:rgba(245,184,75,.09);border-color:rgba(245,184,75,.2)}
@@ -601,9 +608,11 @@
     <div class="field">
       <svg class="ic"><use href="#i-search"/></svg>
       <input id="q" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+      <button class="plus" id="plus" type="button" aria-label="Inserisci il segno più">+</button>
       <button class="clear" id="clear" aria-label="Pulisci"><svg class="ic"><use href="#i-x"/></svg></button>
     </div>
     <button class="btn-primary" id="go"><svg class="ic"><use href="#i-search"/></svg>Cerca</button>
+    <div class="tfilters" role="group" aria-label="Filtra per tipo"><button type="button" class="tf" data-tf="pl" aria-pressed="false">PL</button><button type="button" class="tf" data-tf="stn" aria-pressed="false">Stazioni</button><button type="button" class="tf" data-tf="sig" aria-pressed="false">Segnali</button><button type="button" class="tf" data-tf="blk" aria-pressed="false">Blocco</button></div>
     <div id="out"></div>
   </section>
 
@@ -642,7 +651,7 @@
 
 <script>
 const API_URL = "https://script.google.com/macros/s/AKfycbzKkILKbtOGQ7_HhU7vhhCs0qQh2lte0eSDHdD7qWY-Z-zG8p7DrCDFga7nSV84vHtgvw/exec";
-const APP_VERSION = "1.18.1";
+const APP_VERSION = "1.19.0";
 
 /* ---------- utilità ---------- */
 const $ = s => document.querySelector(s);
@@ -655,7 +664,7 @@ const store = {
   set(k, v){ try{ localStorage.setItem('navis.'+k, JSON.stringify(v)); }catch(e){} }
 };
 let favs    = store.get('favs', []);
-let recents = store.get('recents', []);
+let recents = store.get('recents', []).slice(0, 5);   // ricerche recenti: al massimo 5
 let cache   = store.get('cache', {});
 let prefs   = Object.assign({ haptics: true, geo: false, sort: 'near', theme: 'dark', autore: '' }, store.get('prefs', {}));
 let auth    = store.get('auth', null);   // { cognome, cid } dopo il login (cognome = come scritto nel foglio Utenti)
@@ -1004,18 +1013,18 @@ function home(){
   const hasR = recents.length > 0;
   const list = hasR ? recents : ['191+730', 'Siena - Chiusi', 'PL', 'Segnale'];
   out.innerHTML = `
-    <div class="sec-title">Scegli una linea</div>
-    <div class="fshint">${ic('info','sm')}<span>Per attivare la funzione Circolazione Treni, ruota il telefono in orizzontale o premi <button class="rot-btn" data-fs-open aria-label="Ruota lo schermo in orizzontale">${ic('rotate')}</button></span></div>
-    <div class="linemap">${lineMapSvg()}</div>
-    <div class="trains" id="trains"></div>
-    <div class="maphint">Tocca una linea per scegliere le tratte. Se scrivi un punto di interesse, la ricerca ignora i filtri di linea.</div>
     <div class="sec-title">${hasR ? 'Ricerche recenti' : 'Prova con'}</div>
     <div class="chips">${hasR
       ? list.map((t, i) => `<div class="chip chip-r"><button class="cq" data-q="${escA(t)}">${ic('clock','sm')}${esc(t)}</button><button class="cx" data-del-recent="${i}" aria-label="Rimuovi dalla cronologia">${ic('x','sm')}</button></div>`).join('')
       : list.map(t => `<button class="chip" data-q="${escA(t)}">${ic('search','sm')}${esc(t)}</button>`).join('')}</div>
     ${db && db.rows
       ? `<div class="dbinfo">${ic('route','sm')}<span>Dati offline: <b>${db.rows.length}</b> punti · aggiornati il ${fmtDT(db.t)}</span></div>`
-      : `<div class="dbinfo warn">${ic('alert','sm')}<span>Nessun dato offline salvato. Con la rete attiva vai in Impostazioni → Sincronizza ora per usare l'app anche senza connessione.</span></div>`}`;
+      : `<div class="dbinfo warn">${ic('alert','sm')}<span>Nessun dato offline salvato. Con la rete attiva vai in Impostazioni → Sincronizza ora per usare l'app anche senza connessione.</span></div>`}
+    <div class="sec-title">Navigazione per linee · premi sulla linea di interesse per iniziare ·</div>
+    <div class="fshint">${ic('info','sm')}<span>Per attivare la funzione Circolazione Treni, ruota il telefono in orizzontale o premi <button class="rot-btn" data-fs-open aria-label="Ruota lo schermo in orizzontale">${ic('rotate')}</button></span></div>
+    <div class="linemap">${lineMapSvg()}</div>
+    <div class="trains" id="trains"></div>
+    <div class="maphint">Tocca una linea per scegliere le tratte. Se scrivi un punto di interesse, la ricerca ignora i filtri di linea.</div>`;
   startTrains();
 }
 function skeleton(){ shownKind = null; out.innerHTML = `<div class="list" style="margin-top:20px"><div class="sk"></div><div class="sk" style="opacity:.7"></div><div class="sk" style="opacity:.45"></div></div>`; }
@@ -1031,13 +1040,14 @@ function renderResults(results, q, src){
   lastRaw = { results, q, src };
   results = withNoteHits(results, q);
   shownQ = q; shownKind = (src && src.kind) || 'server'; shownSig = sigOf(results);
+  if (typeF) results = results.filter(TYPE_FILTERS[typeF]);   // filtro rapido per tipo
   const near = !!(prefs.geo && userPos);
   if (near && prefs.sort !== 'rel'){
     results = results.map((r, i) => [r, distOf(r), i])
       .sort((a, b) => ((a[1] == null) - (b[1] == null)) || (a[1] - b[1]) || (a[2] - b[2])).map(x => x[0]);
   }
   if (!(src && src.kind === 'filter')) results = prioritize(results, q);
-  if (!results.length){ stateBox('search', 'Nessun risultato', `Non ho trovato nulla per<br><b>“${esc(q)}”</b>.<br>Prova con un'altra chilometrica, il nome della tratta o un attributo.`); return; }
+  if (!results.length){ stateBox('search', 'Nessun risultato', `Non ho trovato nulla per<br><b>“${esc(q)}”</b>.<br>Prova con un'altra chilometrica, il nome della tratta o un attributo.${typeF ? '<br>Filtro attivo: <b>' + TYPE_LABEL[typeF] + '</b>' : ''}`); return; }
   const max = Math.max(...results.map(r => Number(r.score) || 0));
   const when = t => new Date(t).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
   let banner = '';
@@ -1163,7 +1173,7 @@ const fmtDT = t => new Date(t).toLocaleString('it-IT', { day:'2-digit', month:'2
 
 /* ---------- ricerca ---------- */
 let busy = false;
-function addRecent(q){ recents = [q, ...recents.filter(x => x.toLowerCase() !== q.toLowerCase())].slice(0, 12); store.set('recents', recents); }
+function addRecent(q){ recents = [q, ...recents.filter(x => x.toLowerCase() !== q.toLowerCase())].slice(0, 5); store.set('recents', recents); }
 // quando la sincronizzazione porta dati nuovi, aggiorna la lista gia' mostrata (solo se veniva dal dataset locale)
 function refreshLocalResults(){
   if (shownKind !== 'local' || !shownQ || currentView !== 'search' || !db || !db.rows) return;
@@ -1445,6 +1455,25 @@ const LINES = [
 let activeFilter = null;   // { id, keys[] }: filtro linea/tratte attivo sui risultati mostrati
 let lineCtx = null;        // { L, T, picked } schermata tratte aperta
 const lineById = id => LINES.find(l => l.id === id);
+/* ---------- filtri rapidi per tipo (PL, Stazioni, Segnali, Blocco) ---------- */
+const STN_NAMES = (() => { const m = new Set(); LINES.forEach(L => (L.st || []).forEach(n => m.add(normText(n)))); return [...m].sort((a, b) => b.length - a.length); })();
+const STN_STOP = /stazione|stz|scalo|bca|fv|pl|di/g;
+function isStnRow(r){   // ente di stazione: FV, oppure "tratta" = solo il nome di una stazione (stessa regola usata per le tratte)
+  const a = normText(r.attributo);
+  if (/^fv|fabbricatoviaggiatori|stazione/.test(a)) return true;
+  let tn = normText(r.tratta); if (!tn) return false;
+  for (const k of STN_NAMES){ if (k && tn.indexOf(k) >= 0){ tn = tn.replace(k, '#'); break; } }
+  return tn.indexOf('#') >= 0 && tn.replace(/#/g, '').replace(STN_STOP, '') === '';
+}
+const TYPE_FILTERS = {
+  pl:  r => /^pl|passaggioalivello/.test(normText(r.attributo)),
+  stn: isStnRow,
+  sig: r => /segnal/.test(normText(r.attributo)),
+  blk: r => /blocc|bca/.test(normText(r.attributo))
+};
+const TYPE_LABEL = { pl: 'PL', stn: 'Stazioni', sig: 'Segnali', blk: 'Blocco' };
+let typeF = null;   // filtro rapido attivo (uno solo; tocca di nuovo per toglierlo)
+function syncTypeChips(){ document.querySelectorAll('.tf').forEach(b => { const on = b.dataset.tf === typeF; b.classList.toggle('sel', on); b.setAttribute('aria-pressed', on); }); }
 const lineRows = L => (db && db.rows) ? db.rows.filter(r => { const n = normText(r.linea); return L.kw.every(k => n.includes(k)); }) : [];
 function kmOf(it){
   const n = normText(it.localita);
@@ -1824,6 +1853,14 @@ document.addEventListener('click', e => {
     }, 80);
     return;
   }
+  const tf = t.closest('[data-tf]'); if (tf){
+    typeF = (typeF === tf.dataset.tf) ? null : tf.dataset.tf; syncTypeChips(); haptic(8);
+    const q = qEl.value.trim();
+    if (shownKind && lastRaw && lastRaw.q === q) reRenderShown();
+    else if (q) search(q);
+    else { qEl.focus(); toast(typeF ? 'Filtro: ' + TYPE_LABEL[typeF] + ' — scrivi cosa cercare' : 'Filtro rimosso'); }
+    return;
+  }
   const ln = t.closest('[data-line]'); if (ln){ haptic(8); lineScreen(ln.dataset.line); return; }
   if (t.closest('[data-lines-back]')){ haptic(6); home(); return; }
   const sgb = t.closest('[data-seg]'); if (sgb && lineCtx){ toggleSeg(sgb); return; }
@@ -1846,6 +1883,13 @@ $('#clear').addEventListener('click', () => { qEl.value = ''; syncClear(); home(
 qEl.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); search(); } });
 document.addEventListener('keydown', e => { const g = e.target && e.target.closest && e.target.closest('[data-line]'); if (g && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault(); lineScreen(g.dataset.line); } });
 qEl.addEventListener('input', syncClear);
+$('#plus').addEventListener('pointerdown', e => e.preventDefault());   // non toglie il focus: la tastiera resta aperta
+$('#plus').addEventListener('click', () => {   // inserisce + dove si trova il cursore (utile per 191+730)
+  const s0 = qEl.selectionStart == null ? qEl.value.length : qEl.selectionStart, e0 = qEl.selectionEnd == null ? s0 : qEl.selectionEnd;
+  qEl.value = qEl.value.slice(0, s0) + '+' + qEl.value.slice(e0);
+  qEl.focus(); try{ qEl.setSelectionRange(s0 + 1, s0 + 1); }catch(e){}
+  syncClear(); haptic(6);
+});
 function syncClear(){ $('#clear').classList.toggle('show', qEl.value.length > 0); }
 function setNet(){ document.body.classList.toggle('offline', netFail); }
 window.addEventListener('online', () => syncNow(true));   // syncNow invia prima le note in coda
