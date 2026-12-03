@@ -153,6 +153,7 @@
   .fs-h{flex:none;display:flex;align-items:center;gap:12px;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--bg-2)}
   .fs-h b{font-size:15px;font-weight:800;flex:1}
   .fs-h .fs-when{font-size:12px;color:var(--muted)}
+  .fs-h .fs-cd{min-width:104px;text-align:right;font-size:12px;font-weight:700;color:var(--accent-2);font-variant-numeric:tabular-nums;white-space:nowrap}
   .fs-h button{font-size:13px;font-weight:700;color:var(--accent-2);padding:4px 8px}
   .fs-h .fs-x{font-size:26px;line-height:1;color:var(--text);padding:0 6px}
   .fs-body{flex:1;overflow-y:auto;padding:4px 12px 12px;-webkit-overflow-scrolling:touch}
@@ -651,7 +652,7 @@
 
 <script>
 const API_URL = "https://script.google.com/macros/s/AKfycbzKkILKbtOGQ7_HhU7vhhCs0qQh2lte0eSDHdD7qWY-Z-zG8p7DrCDFga7nSV84vHtgvw/exec";
-const APP_VERSION = "1.19.0";
+const APP_VERSION = "1.20.1";
 
 /* ---------- utilità ---------- */
 const $ = s => document.querySelector(s);
@@ -1523,6 +1524,9 @@ const MAP_PATH = {   // percorsi sullo schema (stessi punti di lineMapSvg), pos 
   grosseto: [[179,88],[215,124],[344,124]]
 };
 let trainData = null, trainErr = '', trainBusy = false, trainTimer = 0;
+const TRAIN_EVERY = 60000;   // intervallo minimo tra due richieste quando i dati nuovi tardano
+let trainPeriod = 120000;    // ogni quanto il server produce dati nuovi (cambia l'ora «agg.»): si adatta da solo a ciò che osserva
+let trainTry = 0, trainMiss = 0;   // ultimo tentativo di richiesta / tentativi senza dati nuovi
 const MAP_KNOTS = { chiusi: [[0, 31], [8, 180]], empoli: [[0, 31], [8, 155]], grosseto: [[0, 31], [6, 180]] };   // Siena a 31: bordo del riquadro "Siena"   // [indice stazione, distanza lungo il percorso]
 function distAt(line, pos){
   const K = MAP_KNOTS[line]; pos = Math.max(0, Math.min(K[K.length - 1][0], pos));
@@ -1552,6 +1556,8 @@ const trainArrow = (t, i) => {
 const trainsLoading = () => `<div class="tload" role="status"><i class="spin"></i><span><b>Caricamento dei treni in corso…</b><small>Attendi qualche secondo per avere l'app completa</small></span></div>`;
 const delTxt = d => d >= 1 ? '+' + d + ' min' : (d <= -1 ? d + ' min' : 'in orario');
 const hhmm = ms => new Date(ms).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+/* arrivo a fine corsa: t.destAt = arrivo previsto (ms) all'ultima fermata, fornito dallo script; se manca non si mostra nulla */
+const endTxt = (t, dest, short) => !t.destAt ? '' : (t.destAt > Date.now() - 60000 ? (short ? 'arrivo <b>' + hhmm(t.destAt) + '</b>' : 'arrivo a ' + esc(dest) + ' <b>' + hhmm(t.destAt) + '</b>') : 'arrivato a ' + esc(dest) + ' alle ' + hhmm(t.destAt));
 const prettyStn = n => String(n || '').toLowerCase().replace(/(^|[\s\-'])([a-zà-ú])/g, (m, a, b) => a + b.toUpperCase());
 const platTxt = x => x.stopped ? (x.plat ? ` · <b>binario ${esc(x.plat)}</b>${x.platReal ? '' : ' (previsto)'}` : '')
   : (x.platNext ? ` · binario ${esc(x.platNext)}${x.platNextReal ? '' : ' previsto'}` : '');
@@ -1561,6 +1567,7 @@ function trainInfo(x){
   if (!c){ c = document.createElement('div'); c.id = 'tcard'; host.appendChild(c); }
   c.innerHTML = `<button class="tx" data-tcard-close aria-label="Chiudi">×</button><div class="t1"><svg viewBox="-10 -10 20 20" width="22" height="22" style="transform:rotate(${x.dir < 0 ? 180 : 0}deg)"><path d="M9 0 L-6 -7.5 L-2.5 0 L-6 7.5 Z" style="fill:${x.delay >= 5 ? '#FF3B5C' : 'var(--text)'};stroke:var(--bg-2);stroke-width:1.2"/></svg><b>${esc(x.label)}</b><span class="dl${x.delay >= 5 ? ' late' : ''}">${delTxt(x.delay)}</span></div>
     <div class="t2">Direzione <b>${esc(prettyStn(x.dest) || (x.dir > 0 ? L.st[L.st.length - 1] : 'Siena'))}</b> · ${esc(L.name)}</div>
+    ${x.destAt ? `<div class="t3">Fine corsa: ${endTxt(x, prettyStn(x.dest) || (x.dir > 0 ? L.st[L.st.length - 1] : 'Siena'))}</div>` : ''}
     <div class="t3">${x.stopped ? 'Ferma a <b>' + esc(prettyStn(x.last)) + '</b>' + platTxt(x) : esc(prettyStn(x.last)) + ' → <b>' + esc(prettyStn(x.next)) + '</b>' + (x.eta ? (x.eta > Date.now() ? ' · arrivo ' + hhmm(x.eta) : ' · in arrivo') : '')}</div>
     ${x.seen ? `<div class="t4">Ultimo rilevamento: ${esc(prettyStn(x.seen))}${x.seenAt ? ' alle ' + hhmm(x.seenAt) : ''}</div>` : ''}`;
   c.classList.add('show'); clearTimeout(c._t); c._t = setTimeout(() => c.classList.remove('show'), 9000);
@@ -1652,7 +1659,7 @@ function drawFs(){
     const L = lineById(t.line), dest = prettyStn(t.dest) || (t.dir > 0 ? (L.st ? L.st[L.st.length - 1] : '') : 'Siena');
     const tr = t.stopped ? '<b>Ferma</b> a ' + esc(prettyStn(t.last)) : esc(prettyStn(t.last)) + ' → <b>' + esc(prettyStn(t.next)) + '</b>';
     return `<div class="fr" data-train="${i}" style="--c:${L.color}"><b>${esc(t.label)}</b><span class="fl"><i></i>${esc(L.name)}</span>
-      <span class="fd"><b>verso ${esc(dest)}</b><small>${t.dir > 0 ? 'si allontana da Siena' : 'si avvicina a Siena'}</small></span>
+      <span class="fd"><b>verso ${esc(dest)}</b><small>${t.dir > 0 ? 'si allontana da Siena' : 'si avvicina a Siena'}${t.destAt ? ' · ' + endTxt(t, dest, true) : ''}</small></span>
       <span>${tr}</span>
       <span class="fp">${t.stopped ? (t.plat ? 'bin. ' + esc(t.plat) : '') : (t.platNext ? 'bin. ' + esc(t.platNext) + (t.platNextReal ? '' : '?') : '')}</span>
       <span class="dl${t.delay >= 5 ? ' late' : ''}">${delTxt(t.delay)}</span></div>`; }).join('');
@@ -1661,6 +1668,7 @@ function drawFs(){
     : (!trainErr && !trainData ? trainsLoading() : `<div class="none" style="padding:10px 4px">${trainErr ? esc(trainErr) : 'Nessun treno in circolazione sulle tre linee in questo momento.'}</div>`));
   el.querySelector('.fs-when').textContent = trainData ? 'agg. ' + hhmm(trainData.t) : '';
   el.querySelector('.fs-n').textContent = trainData ? String(T.length) : '';
+  fsCountdown();
 }
 function statusBarH(){   // altezza della barra di stato di Android: dal sistema (safe area) o, se non la comunica in orizzontale, un valore di riserva
   let v = 0;
@@ -1677,7 +1685,7 @@ function fsLayout(){
 function openFs(){
   if ($('#fs')) return;
   const el = document.createElement('div'); el.id = 'fs';
-  el.innerHTML = `<div class="fs-h"><b>Treni in circolazione<span class="fs-n"></span></b><span class="fs-when"></span><button data-trains-refresh>Aggiorna</button><button class="fs-rot" data-fs-close aria-label="Torna in verticale">${ic('rotate')}</button><button class="fs-x" data-fs-close aria-label="Chiudi">×</button></div>
+  el.innerHTML = `<div class="fs-h"><b>Treni in circolazione<span class="fs-n"></span></b><span class="fs-when"></span><span class="fs-cd"></span><button data-trains-refresh>Aggiorna</button><button class="fs-rot" data-fs-close aria-label="Torna in verticale">${ic('rotate')}</button><button class="fs-x" data-fs-close aria-label="Chiudi">×</button></div>
     <div class="fs-body"><div class="fs-map"></div><div class="fs-sum"></div><div class="none fs-note">Dati presi da «ViaggiaTreno» · posizione stimata dagli orari, non GPS ·</div></div>`;
   document.body.appendChild(el); fsLayout(); window.addEventListener('resize', fsLayout);
   drawFs(); startTrains(); haptic(10);
@@ -1704,7 +1712,7 @@ function drawTrains(){
   const rows = T.slice().sort((a, b) => a.line.localeCompare(b.line) || a.pos - b.pos).map(t => {
     const L = lineById(t.line), ix = T.indexOf(t);
     return `<div class="tr" data-train="${ix}" style="--c:${L.color}"><svg class="ta" viewBox="-10 -10 20 20" style="transform:rotate(${t.dir < 0 ? 180 : 0}deg)"><path d="M9 0 L-6 -7.5 L-2.5 0 L-6 7.5 Z" style="fill:${L.color};stroke:var(--bg-2);stroke-width:1.2"/></svg>
-      <div class="tn"><b>${esc(t.label)}</b> verso ${esc(prettyStn(t.dest) || (t.dir > 0 ? L.st[L.st.length - 1] : 'Siena'))}<small>${t.stopped ? 'ferma a ' + esc(prettyStn(t.last)) + (t.plat ? ' · bin. ' + esc(t.plat) : '') : esc(prettyStn(t.last)) + ' → ' + esc(prettyStn(t.next)) + (t.eta ? (t.eta > Date.now() ? ' · arrivo ' + hhmm(t.eta) : ' · in arrivo') : '')}</small></div>
+      <div class="tn"><b>${esc(t.label)}</b> verso ${esc(prettyStn(t.dest) || (t.dir > 0 ? L.st[L.st.length - 1] : 'Siena'))}<small>${t.stopped ? 'ferma a ' + esc(prettyStn(t.last)) + (t.plat ? ' · bin. ' + esc(t.plat) : '') : esc(prettyStn(t.last)) + ' → ' + esc(prettyStn(t.next)) + (t.eta ? (t.eta > Date.now() ? ' · arrivo ' + hhmm(t.eta) : ' · in arrivo') : '')}${t.destAt ? ' · ' + endTxt(t, prettyStn(t.dest) || (t.dir > 0 ? L.st[L.st.length - 1] : 'Siena')) : ''}</small></div>
       <span class="dl${t.delay >= 5 ? ' late' : ''}">${delTxt(t.delay)}</span></div>`;
   }).join('');
   const when = trainData ? hhmm(trainData.t) : '';
@@ -1715,6 +1723,7 @@ function drawTrains(){
 async function loadTrains(force){
   if (trainBusy) return;
   if (!force && trainData && Date.now() - trainData.got < 45000) { drawTrains(); return; }
+  trainTry = Date.now();
   if (!navigator.onLine){ trainErr = 'Treni non disponibili offline.'; drawTrains(); return; }
   trainBusy = true;
   try{
@@ -1723,13 +1732,33 @@ async function loadTrains(force){
     const d = await r.json();
     if (authBad(d)) throw new Error('accesso non valido');
     if (!d || !Array.isArray(d.trains)) throw new Error(d && d.error === 'Nessun input' ? 'script non aggiornato' : (d && d.error) || 'risposta non valida');
+    const prevT = trainData && trainData.t;
+    if (prevT && d.t > prevT){ const dt = d.t - prevT; if (dt >= 30000 && dt <= 600000 && (dt < trainPeriod || trainMiss >= 4)) trainPeriod = dt; trainMiss = 0; }   // dati nuovi: imparo il ritmo del server
+    else if (prevT && d.t === prevT) trainMiss++;   // il server non ha ancora dati nuovi
     d.got = Date.now(); trainData = d; trainErr = '';
-  }catch(e){ trainErr = 'Treni non disponibili al momento' + (e && e.message ? ' (' + e.message + ')' : '') + '.'; }
+  }catch(e){ trainMiss++; trainErr = 'Treni non disponibili al momento' + (e && e.message ? ' (' + e.message + ')' : '') + '.'; }
   trainBusy = false; drawTrains();
+}
+function fsCountdown(){   // «prossimo agg. m:ss» nella testata della vista orizzontale
+  const el = document.querySelector('#fs .fs-cd'); if (!el) return;
+  if (trainBusy){ el.textContent = 'aggiornamento…'; return; }
+  if (!trainTry){ el.textContent = ''; return; }
+  const due = trainData && trainData.t ? trainData.t + trainPeriod : trainTry + TRAIN_EVERY;   // legato all'ora «agg.» mostrata: i dati cambiano solo quando li rinnova il server
+  const s = Math.max(0, Math.ceil((due - Date.now()) / 1000));
+  el.textContent = s > 0 ? 'prossimo agg. ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : 'in attesa di dati nuovi…';
+}
+function trainTick(){   // ogni secondo: aggiorna il conto alla rovescia e, scaduto il tempo, ricarica i treni
+  const vis = document.querySelector('#fs') || document.querySelector('#trains') || document.querySelector('.segs');
+  if (!vis){ clearInterval(trainTimer); return; }
+  fsCountdown();
+  const now = Date.now(), due = trainData && trainData.t ? trainData.t + trainPeriod + 2500 : trainTry + TRAIN_EVERY;
+  const gap = trainMiss >= 4 ? TRAIN_EVERY : 10000;   // scaduto il tempo, riprova ogni 10 s (poi ogni minuto se il server non risponde)
+  if (!document.hidden && currentView === 'search' && !trainBusy && now >= due && now - trainTry >= gap) loadTrains(true);
 }
 function startTrains(){
   clearInterval(trainTimer); drawTrains(); loadTrains(false);
-  trainTimer = setInterval(() => { const vis = document.querySelector('#fs') || document.querySelector('#trains') || document.querySelector('.segs'); if (!vis) clearInterval(trainTimer); else if (!document.hidden && currentView === 'search') loadTrains(true); }, 60000);
+  if (trainData && !trainBusy && trainTry < trainData.got) trainTry = trainData.got;   // dati ancora freschi: il conto parte da lì
+  trainTimer = setInterval(trainTick, 1000); fsCountdown();
 }
 function lineMapSvg(){
   const g = (id, d, end, label) => { const L = lineById(id); return `<g data-line="${id}" role="button" tabindex="0" aria-label="Linea ${escA(L.name)}: scegli le tratte">
@@ -1992,7 +2021,7 @@ function trainRowHtml(sp, x, i){
           : where + ' · poi ' + n + (n === 1 ? ' tratta' : ' tratte') + ' fino <b>' + aTxt(entry) + '</b>';
     }
     return `<div class="tz${i === 0 ? ' first' : ''}"><span class="tb${x.kind === 'arr' ? ' arr' : ''}">${x.kind === 'in' ? 'IN ZONA' : 'IN ARRIVO'}</span>
-      <div class="tn"><b>${esc(t.label)}</b> verso ${esc(dest(t))}<small>${sub}</small></div>
+      <div class="tn"><b>${esc(t.label)}</b> verso ${esc(dest(t))}<small>${sub}${t.destAt ? ' · ' + endTxt(t, dest(t)) : ''}</small></div>
       <span class="dl${t.delay >= 5 ? ' late' : ''}">${delTxt(t.delay)}</span></div>`;
 }
 /* ---------- treni nelle vicinanze direttamente nella card dei risultati ---------- */
