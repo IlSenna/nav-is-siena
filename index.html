@@ -164,6 +164,12 @@
   .fs-map .trn{cursor:pointer}
   #fs #tcard{bottom:12px}
   .fs-map .trn.stop path{opacity:.85}
+  .fs-lines{display:flex;justify-content:center;gap:8px;margin:6px 0 0}
+  .fs-lines button{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:99px;background:var(--surf);border:1px solid var(--line);font-size:12.5px;font-weight:700;color:var(--text);transition:background .15s,border-color .15s}
+  .fs-lines button i{flex:none;width:9px;height:9px;border-radius:50%;background:var(--c)}
+  .fs-lines button em{font-style:normal;font-size:11px;font-weight:700;color:var(--muted)}
+  .fs-lines button em:empty{display:none}
+  .fs-lines button.sel{border-color:var(--c,var(--accent));background:rgba(224,101,63,.16);background:color-mix(in srgb,var(--c,var(--accent)) 18%,transparent)}
   .fs-tick{display:flex;align-items:center;gap:8px;margin:6px 0 2px;padding:0 10px;height:28px;border-radius:9px;background:rgba(14,159,110,.12);border:1px solid rgba(14,159,110,.28);color:#0E9F6E;overflow:hidden}
   .fs-tick[hidden]{display:none}
   .fs-tick.warn{background:rgba(245,184,75,.14);border-color:rgba(245,184,75,.4);color:var(--warn)}
@@ -662,7 +668,7 @@
 
 <script>
 const API_URL = "https://script.google.com/macros/s/AKfycbxNvP3bZSEediB_oZaYtI42Z1mu3Rk1ktJr-uZLZAk93qNKpeVXQIdXN98sb1k6yzMUOQ/exec";
-const APP_VERSION = "1.21.2";
+const APP_VERSION = "1.22.3";
 
 /* ---------- utilità ---------- */
 const $ = s => document.querySelector(s);
@@ -1145,7 +1151,7 @@ function localSearch(rows, qRaw){
   });
   return out.sort((a, b) => b.score - a.score).slice(0, 200);
 }
-let syncing = false, lastSyncAt = 0;
+let syncing = false, lastSyncAt = 0, syncErr = '';   // syncErr: ultimo errore di sincronizzazione (si vede in Impostazioni)
 let netFail = false;                       // true solo se una richiesta al server e' davvero fallita per la rete
 let shownQ = '', shownKind = null, shownSig = '';   // cosa sta mostrando la lista risultati (local | cache | server)
 const isNetErr = e => e && (e.name === 'AbortError' || e instanceof TypeError);
@@ -1168,9 +1174,10 @@ async function syncNow(silent){
       cache = {}; store.set('cache', cache);
       if (!silent) toast('Sincronizzati ' + o.results.length + ' punti');
     } else throw new Error('risposta non valida');
-    netFail = false;
+    netFail = false; syncErr = '';
     if (!silent) haptic(12);
   }catch(e){
+    syncErr = ((e && e.name) || 'Errore') + ': ' + ((e && e.message) || '') + ' (' + new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) + ')';
     if (isNetErr(e)) netFail = true;
     if (!silent) toast(netFail ? 'Sei offline' : 'Sincronizzazione non riuscita');
   }finally{
@@ -1333,7 +1340,7 @@ function renderSettings(){
       <button class="item" data-set="geo">${ic('pin')}<span class="grow">Distanza dalla posizione<small>${geoStatus()}</small></span><span class="switch ${prefs.geo?'on':''}"></span></button>
     </div>
     <div class="group">
-      <button class="item" data-set="sync" ${syncing?'disabled':''}>${ic('route')}<span class="grow">${syncing?'Sincronizzazione in corso…':'Sincronizza ora'}<small>${db ? 'Ultimo aggiornamento: ' + fmtDT(db.t) + ' · ' + db.rows.length + ' punti' : 'Scarica tutti i dati per cercare anche offline'}</small></span></button>
+      <button class="item" data-set="sync" ${syncing?'disabled':''}>${ic('route')}<span class="grow">${syncing?'Sincronizzazione in corso…':'Sincronizza ora'}<small>${db ? 'Ultimo aggiornamento: ' + fmtDT(db.t) + ' · ' + db.rows.length + ' punti' : 'Scarica tutti i dati per cercare anche offline'}${syncErr ? '<br><span style="color:var(--warn)">Ultimo errore: ' + esc(syncErr) + '</span>' : ''}</small></span></button>
     </div>
     <div class="group">
       <button class="item" data-set="clr-recents">${ic('clock')}<span class="grow">Cancella cronologia<small>${recents.length} ricerche recenti</small></span></button>
@@ -1611,6 +1618,34 @@ const DBL_SW = 11;               // lunghezza (orizzontale) degli scambi che apr
 const ARW_HIT = 15, ARW_GAP = 11; // frecce a meno di ARW_HIT una dall'altra si sovrappongono: si spostano di ARW_GAP a testa in senso perpendicolare
 const fsShort = n => n === 'Siena Zona Industriale' ? 'Siena Z.I.' : n;
 const LBL_BELOW = new Set(['grosseto']);   // linee con i nomi delle stazioni sotto il tracciato (le altre li hanno sopra): i numeri dei treni vanno dal lato opposto
+/* frecce e numeri dei treni (items = posizioni gia' calcolate); sc = scala della freccia, dblOff = distanza dei due binari */
+function fsTrainsSvg(items, sc, dblOff){
+  const grp = new Map();                                                                   // gruppi di frecce sovrapposte (stessa linea)
+  items.forEach(m => { const L = items.filter(n => n.t.line === m.t.line && Math.hypot(n.x - m.x, n.y - m.y) < ARW_HIT); L.forEach(n => grp.set(n, L)); });
+  items.forEach(m => { const g = grp.get(m); if (!g || g.length < 2 || m.sh) return;
+    const all = new Set(); let todo = [m]; while (todo.length){ const q = todo.pop(); if (all.has(q)) continue; all.add(q); todo = todo.concat(grp.get(q) || []); }
+    const arr = [...all].sort((u, v) => (u.t.dir - v.t.dir) || (u.x - v.x)), n = arr.length;   // verso Siena in alto, verso il capolinea in basso
+    arr.forEach((q, j) => { const o = (j - (n - 1) / 2) * ARW_GAP; q.sx = q.x + q.nx * o; q.sy = q.y + q.ny * o; q.sh = 1; }); });
+  items.forEach(m => { if (m.sh){ m.x = m.sx; m.y = m.sy; } });
+  items.sort((m, n) => m.x - n.x || String(m.t.num).localeCompare(String(n.t.num)));
+  // numeri: ovale con bordo rosso; se due ovali si toccano, il successivo si sposta piu' in la' (con un filo fino alla freccia)
+  const placed = [], STEP = 17;
+  items.forEach(m => {
+    const txt = String(m.t.num), w = txt.length * 5.9 + 12, dir = m.up ? -1 : 1;
+    let lv = 0, cy; const ext = (!m.up && m.t.dir < 0) ? 2 * dblOff * (m.k || 0) : 0;
+    for (; lv < 8; lv++){ cy = m.y + dir * (22 + ext + lv * STEP);
+      const hit = placed.some(q => Math.abs(q.x - m.x) < (q.w + w) / 2 + 3 && Math.abs(q.y - cy) < 16); if (!hit) break; }
+    m.cy = cy; m.w = w; m.lv = lv; placed.push({ x: m.x, y: cy, w: w });
+  });
+  let h = ''; h += items.map(m => { const t = m.t, late = t.delay >= 5, txt = esc(String(t.num));
+    return `<g class="trn${t.stopped ? ' stop' : ''}" data-train="${m.i}" role="button" aria-label="Treno ${escA(t.label)}">
+      ${m.lv ? `<line x1="${m.x.toFixed(1)}" y1="${m.y.toFixed(1)}" x2="${m.x.toFixed(1)}" y2="${(m.cy + (m.up ? 7 : -7)).toFixed(1)}" style="stroke:var(--muted)" stroke-width=".8"/>` : ''}
+      <circle cx="${m.x.toFixed(1)}" cy="${m.y.toFixed(1)}" r="14" fill="transparent"/>
+      <path transform="translate(${m.x.toFixed(1)} ${m.y.toFixed(1)}) rotate(${m.a.toFixed(0)}) scale(${sc})" d="M9 0 L-6 -7.5 L-2.5 0 L-6 7.5 Z" style="fill:${late ? '#FF3B5C' : 'var(--text)'}"/>
+      <rect class="tov" x="${(m.x - m.w / 2).toFixed(1)}" y="${(m.cy - 7.5).toFixed(1)}" width="${m.w.toFixed(1)}" height="15" rx="7.5"/>
+      <text x="${m.x.toFixed(1)}" y="${(m.cy + 3.4).toFixed(1)}" text-anchor="middle" font-size="9.5" class="trl">${txt}</text></g>`; }).join('');
+  return h;
+}
 function fsSvg(){
   const tp = (x, y) => (x * FS_X).toFixed(1) + ' ' + (FS_CY + (y - 88) * FS_Y).toFixed(1);
   const pl = (id, pts) => `<path d="M${pts.map(q => tp(q[0], q[1])).join(' L')}" stroke="${lineById(id).color}" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -1631,6 +1666,8 @@ function fsSvg(){
     });
   });
   h += `<rect x="${179 * FS_X - 30}" y="${FS_CY - 15}" width="60" height="30" rx="15" style="fill:var(--text);stroke:var(--bg-2)" stroke-width="5"/><text x="${179 * FS_X}" y="${FS_CY + 5}" text-anchor="middle" font-size="14" style="font-family:'Nunito','Manrope',sans-serif;font-weight:800;fill:var(--bg)">Siena</text>`;
+  h += ['chiusi', 'grosseto'].map(id => `<path d="M${MAP_PATH[id].map(q => tp(q[0], q[1])).join(' L')}" data-fsline="${id}" stroke="transparent" stroke-width="26" fill="none" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:stroke"/>`).join('')
+    + `<path d="M${(179 * FS_X).toFixed(1)} ${FS_CY} L${(24 * FS_X).toFixed(1)} ${FS_CY}" data-fsline="empoli" stroke="transparent" stroke-width="26" fill="none" style="pointer-events:stroke"/>`;   // tocca una linea per ingrandirla
   const T = (trainData && trainData.trains) || [];
   // frecce: al centro della linea colorata; sul doppio binario sui due binari (verso Empoli in basso, verso Siena in alto);
   // si spostano solo se due frecce si sovrappongono
@@ -1640,36 +1677,46 @@ function fsSvg(){
     if (D){ const xa = fsPoint(t.line, D[0]).x, xb = fsPoint(t.line, D[1]).x; k = Math.max(0, Math.min(1, Math.min(xa - p.x, p.x - xb) / DBL_SW)); }   // 0 fuori, 1 sui binari, rampa sugli scambi (come il disegno)
     const off = (t.dir > 0 ? 1 : -1) * DBL_OFF * k;
     return { t, i, nx, ny, x: p.x + nx * off, y: p.y + ny * off, a: p.ang + (t.dir < 0 ? 180 : 0), k, up: LBL_BELOW.has(t.line) }; });
-  const grp = new Map();                                                                   // gruppi di frecce sovrapposte (stessa linea)
-  items.forEach(m => { const L = items.filter(n => n.t.line === m.t.line && Math.hypot(n.x - m.x, n.y - m.y) < ARW_HIT); L.forEach(n => grp.set(n, L)); });
-  items.forEach(m => { const g = grp.get(m); if (!g || g.length < 2 || m.sh) return;
-    const all = new Set(); let todo = [m]; while (todo.length){ const q = todo.pop(); if (all.has(q)) continue; all.add(q); todo = todo.concat(grp.get(q) || []); }
-    const arr = [...all].sort((u, v) => (u.t.dir - v.t.dir) || (u.x - v.x)), n = arr.length;   // verso Siena in alto, verso il capolinea in basso
-    arr.forEach((q, j) => { const o = (j - (n - 1) / 2) * ARW_GAP; q.sx = q.x + q.nx * o; q.sy = q.y + q.ny * o; q.sh = 1; }); });
-  items.forEach(m => { if (m.sh){ m.x = m.sx; m.y = m.sy; } });
-  items.sort((m, n) => m.x - n.x || String(m.t.num).localeCompare(String(n.t.num)));
-  // numeri: ovale con bordo rosso; se due ovali si toccano, il successivo si sposta piu' in la' (con un filo fino alla freccia)
-  const placed = [], STEP = 17;
-  items.forEach(m => {
-    const txt = String(m.t.num), w = txt.length * 5.9 + 12, dir = m.up ? -1 : 1;
-    let lv = 0, cy; const ext = (!m.up && m.t.dir < 0) ? 2 * DBL_OFF * (m.k || 0) : 0;
-    for (; lv < 8; lv++){ cy = m.y + dir * (22 + ext + lv * STEP);
-      const hit = placed.some(q => Math.abs(q.x - m.x) < (q.w + w) / 2 + 3 && Math.abs(q.y - cy) < 16); if (!hit) break; }
-    m.cy = cy; m.w = w; m.lv = lv; placed.push({ x: m.x, y: cy, w: w });
-  });
-  h += items.map(m => { const t = m.t, late = t.delay >= 5, txt = esc(String(t.num));
-    return `<g class="trn${t.stopped ? ' stop' : ''}" data-train="${m.i}" role="button" aria-label="Treno ${escA(t.label)}">
-      ${m.lv ? `<line x1="${m.x.toFixed(1)}" y1="${m.y.toFixed(1)}" x2="${m.x.toFixed(1)}" y2="${(m.cy + (m.up ? 7 : -7)).toFixed(1)}" style="stroke:var(--muted)" stroke-width=".8"/>` : ''}
-      <circle cx="${m.x.toFixed(1)}" cy="${m.y.toFixed(1)}" r="14" fill="transparent"/>
-      <path transform="translate(${m.x.toFixed(1)} ${m.y.toFixed(1)}) rotate(${m.a.toFixed(0)}) scale(1.35)" d="M9 0 L-6 -7.5 L-2.5 0 L-6 7.5 Z" style="fill:${late ? '#FF3B5C' : 'var(--text)'}"/>
-      <rect class="tov" x="${(m.x - m.w / 2).toFixed(1)}" y="${(m.cy - 7.5).toFixed(1)}" width="${m.w.toFixed(1)}" height="15" rx="7.5"/>
-      <text x="${m.x.toFixed(1)}" y="${(m.cy + 3.4).toFixed(1)}" text-anchor="middle" font-size="9.5" class="trl">${txt}</text></g>`; }).join('');
+  h += fsTrainsSvg(items, 1.35, DBL_OFF);
   return `<svg viewBox="0 -24 770 239" role="group" aria-label="Schema a schermo intero con i treni">${h}</svg>`;
+}
+/* ---------- zoom su una linea (vista orizzontale): la linea a tutta larghezza, stazioni distribuite, solo i suoi treni ---------- */
+let fsLine = null;   // linea ingrandita (null = schema generale)
+const ZX0 = 62, ZX1 = 708, ZDBL = 10, ZSW = 15;
+function fsZoomSvg(id){
+  const L = lineById(id), n = L.st.length, col = L.color, y0 = FS_CY, step = (ZX1 - ZX0) / (n - 1);
+  const rev = id === 'empoli';   // Siena - Empoli e' disegnata al contrario: Empoli a sinistra, Siena a destra
+  const X = pos => rev ? ZX1 - pos * step : ZX0 + pos * step, D = DBL[id];
+  const xa = D ? Math.min(X(D[0]), X(D[1])) : 0, xb = D ? Math.max(X(D[0]), X(D[1])) : 0;   // estremi del doppio binario (da sinistra a destra)
+  const stroke = (d, w) => `<path d="${d}" stroke="${col}" stroke-width="${w}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+  let h = '';
+  if (D){   // doppio binario tra le due stazioni indicate: verso il capolinea in basso, verso Siena in alto
+    h += stroke(`M${ZX0} ${y0} L${xa.toFixed(1)} ${y0} M${xb.toFixed(1)} ${y0} L${ZX1} ${y0}`, 9);
+    h += [-1, 1].map(k => stroke(`M${xa.toFixed(1)} ${y0} L${(xa + ZSW).toFixed(1)} ${y0 + k * ZDBL} L${(xb - ZSW).toFixed(1)} ${y0 + k * ZDBL} L${xb.toFixed(1)} ${y0}`, 6)).join('');
+  } else h += stroke(`M${ZX0} ${y0} L${ZX1} ${y0}`, 9);
+  L.st.forEach((nm, i) => {
+    if (i === 0) return;
+    const x = X(i), big = i === n - 1, inDbl = D && i > D[0] && i < D[1], inD2 = D && i >= D[0] && i <= D[1];
+    h += inDbl ? `<rect x="${(x - 5).toFixed(1)}" y="${y0 - ZDBL - 6}" width="10" height="${2 * ZDBL + 12}" rx="5" style="fill:var(--bg-2);stroke:var(--text)" stroke-width="2"/>`
+               : `<circle cx="${x.toFixed(1)}" cy="${y0}" r="${big ? 6.4 : 5}" style="fill:var(--bg-2);stroke:var(--text)" stroke-width="${big ? 2.6 : 2.2}"/>`;
+    h += `<text transform="translate(${(x + 2).toFixed(1)} ${y0 - 12 - (inD2 ? ZDBL : 0)}) rotate(-38)" text-anchor="start" font-size="11" style="fill:${big ? 'var(--text)' : 'var(--muted)'};font-weight:${big ? 700 : 600}">${esc(nm)}</text>`;
+  });
+  const xS = X(0);
+  h += `<rect x="${xS - 30}" y="${y0 - 15}" width="60" height="30" rx="15" style="fill:var(--text);stroke:var(--bg-2)" stroke-width="5"/><text x="${xS}" y="${y0 + 5}" text-anchor="middle" font-size="14" style="font-family:'Nunito','Manrope',sans-serif;font-weight:800;fill:var(--bg)">Siena</text>`;
+  const T = (trainData && trainData.trains) || [], items = [];
+  T.forEach((t, i) => {
+    if (t.line !== id) return;
+    const x = X(t.pos); let k = 0;
+    if (D) k = Math.max(0, Math.min(1, Math.min(x - xa, xb - x) / ZSW));   // 0 fuori, 1 sui binari, rampa sugli scambi
+    items.push({ t, i, nx: 0, ny: 1, x, y: y0 + (t.dir > 0 ? 1 : -1) * ZDBL * k, a: ((t.dir > 0) !== rev) ? 0 : 180, k, up: false });   // freccia verso il capolinea; numeri sempre sotto, i nomi stanno sopra
+  });
+  h += fsTrainsSvg(items, 1.7, ZDBL);
+  return `<svg viewBox="0 -24 770 239" role="group" aria-label="Linea ${escA(L.name)} con i treni">${h}</svg>`;
 }
 function drawFs(){
   const el = $('#fs'); if (!el) return;
   const T = (trainData && trainData.trains) || [];
-  const rows = T.map((t, i) => [t, i]).sort((a, b) => a[0].line.localeCompare(b[0].line) || a[0].pos - b[0].pos).map(([t, i]) => {
+  const rows = T.map((t, i) => [t, i]).filter(([t]) => !fsLine || t.line === fsLine).sort((a, b) => a[0].line.localeCompare(b[0].line) || a[0].pos - b[0].pos).map(([t, i]) => {
     const L = lineById(t.line), dest = prettyStn(t.dest) || (t.dir > 0 ? (L.st ? L.st[L.st.length - 1] : '') : 'Siena');
     const tr = t.stopped ? '<b>Ferma</b> a ' + esc(prettyStn(t.last)) : esc(prettyStn(t.last)) + ' → <b>' + esc(prettyStn(t.next)) + '</b>';
     return `<div class="fr" data-train="${i}" style="--c:${L.color}"><b>${esc(t.label)}</b><span class="fl"><i></i>${esc(L.name)}</span>
@@ -1677,11 +1724,13 @@ function drawFs(){
       <span>${tr}${t.dz && t.dz.m >= 2 ? '<small class="dzs">' + dzTxt(t.dz) + '</small>' : ''}${t.mot ? '<small class="dzs">' + esc(t.mot) + '</small>' : ''}</span>
       <span class="fp">${t.stopped ? (t.plat ? 'bin. ' + esc(t.plat) : '') : (t.platNext ? 'bin. ' + esc(t.platNext) + (t.platNextReal ? '' : '?') : '')}</span>
       <span class="dl${t.delay >= 5 ? ' late' : ''}">${delTxt(t.delay)}</span></div>`; }).join('');
-  el.querySelector('.fs-map').innerHTML = fsSvg();
+  el.querySelector('.fs-map').innerHTML = fsLine ? fsZoomSvg(fsLine) : fsSvg();
   el.querySelector('.fs-sum').innerHTML = (rows ? `<div class="fr fh"><span>Treno</span><span>Linea</span><span>Direzione</span><span>Tratta</span><span>Binario</span><span>Ritardo</span></div>` + rows
-    : (!trainErr && !trainData ? trainsLoading() : `<div class="none" style="padding:10px 4px">${trainErr ? esc(trainErr) : 'Nessun treno in circolazione sulle tre linee in questo momento.'}</div>`));
+    : (!trainErr && !trainData ? trainsLoading() : `<div class="none" style="padding:10px 4px">${trainErr ? esc(trainErr) : 'Nessun treno in circolazione ' + (fsLine ? 'su ' + lineById(fsLine).name : 'sulle tre linee') + ' in questo momento.'}</div>`));
   el.querySelector('.fs-when').textContent = trainData ? 'agg. ' + hhmm(trainData.t) : '';
-  el.querySelector('.fs-n').textContent = trainData ? String(T.length) : '';
+  const shown = fsLine ? T.filter(t => t.line === fsLine).length : T.length;
+  el.querySelector('.fs-n').textContent = trainData ? (fsLine ? shown + ' di ' + T.length : String(T.length)) : '';
+  el.querySelectorAll('[data-fsl]').forEach(b => { const v = b.dataset.fsl || null; b.classList.toggle('sel', v === fsLine); b.setAttribute('aria-pressed', v === fsLine); const em = b.querySelector('em'); if (em) em.textContent = trainData ? String(v ? T.filter(t => t.line === v).length : T.length) : ''; });
   fsCountdown();
 }
 function statusBarH(){   // altezza della barra di stato di Android: dal sistema (safe area) o, se non la comunica in orizzontale, un valore di riserva
@@ -1700,9 +1749,9 @@ function openFs(){
   if ($('#fs')) return;
   const el = document.createElement('div'); el.id = 'fs';
   el.innerHTML = `<div class="fs-h"><b>Treni in circolazione<span class="fs-n"></span></b><span class="fs-when"></span><span class="fs-cd"></span><button data-trains-refresh>Aggiorna</button><button class="fs-rot" data-fs-close aria-label="Torna in verticale">${ic('rotate')}</button><button class="fs-x" data-fs-close aria-label="Chiudi">×</button></div>
-    <div class="fs-body"><div class="fs-map"></div><div class="fs-tick" hidden>${ic('info','sm')}<div class="fs-tick-vp"><div class="fs-tick-tx"></div></div></div><div class="fs-sum"></div><div class="none fs-note">Dati presi da «ViaggiaTreno» · posizione stimata dagli orari, non GPS ·</div></div>`;
+    <div class="fs-body"><div class="fs-lines" role="group" aria-label="Linea da ingrandire"><button type="button" data-fsl="" aria-pressed="true">Tutte<em></em></button><button type="button" data-fsl="chiusi" style="--c:${lineById('chiusi').color}"><i></i>Chiusi<em></em></button><button type="button" data-fsl="empoli" style="--c:${lineById('empoli').color}"><i></i>Empoli<em></em></button><button type="button" data-fsl="grosseto" style="--c:${lineById('grosseto').color}"><i></i>Grosseto<em></em></button></div><div class="fs-map"></div><div class="fs-tick" hidden>${ic('info','sm')}<div class="fs-tick-vp"><div class="fs-tick-tx"></div></div></div><div class="fs-sum"></div><div class="none fs-note">Dati presi da «ViaggiaTreno» · posizione stimata dagli orari, non GPS ·</div></div>`;
   document.body.appendChild(el); fsLayout(); window.addEventListener('resize', fsLayout);
-  drawFs(); drawAvvisi(); loadAvvisi(false); startTrains(); haptic(10);
+  fsLine = null; drawFs(); drawAvvisi(); loadAvvisi(false); startTrains(); haptic(10);
 }
 /* la vista a schermo intero si apre solo ruotando il telefono in orizzontale sulla Home e si chiude tornando in verticale */
 const isLandscape = () => { try { if (screen.orientation && screen.orientation.type) return screen.orientation.type.indexOf('landscape') === 0; } catch(e){} return innerWidth > innerHeight; };
@@ -1901,6 +1950,8 @@ document.addEventListener('click', e => {
   if (t.closest('[data-note-share-legacy]')){ shareLegacy(current ? [favOf(current)].filter(Boolean) : []); return; }
   if (t.closest('[data-trains-refresh]')){ haptic(8); loadTrains(true); return; }
   if (t.closest('[data-fs-open]')){ haptic(8); openFs(); return; }
+  const fl = t.closest('[data-fsl],[data-fsline]');
+  if (fl){ const v = fl.dataset.fsl !== undefined ? (fl.dataset.fsl || null) : fl.dataset.fsline; fsLine = (v && fsLine === v) ? null : v; haptic(8); drawFs(); return; }   // scegli la linea (tocca di nuovo per tornare a tutte)
   if (t.closest('[data-fs-close]')){ closeFs(); return; }
   if (t.closest('[data-tcard-close]')){ $('#tcard').classList.remove('show'); return; }
   const tb = t.closest('[data-train]'); if (tb && trainData){ const x = trainData.trains[+tb.dataset.train]; if (x){ haptic(8); trainInfo(x); } return; }
