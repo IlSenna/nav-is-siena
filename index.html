@@ -200,6 +200,33 @@
   .tl svg path{fill:var(--c);stroke:var(--bg-2);stroke-width:2.2;stroke-linejoin:round;paint-order:stroke}
   .tl.stop svg{opacity:.8}
   .tl em{position:absolute;left:36px;top:50%;transform:translateY(-50%);font-style:normal;font-size:11px;font-weight:800;padding:2px 7px;border-radius:99px;background:var(--surf);border:1px solid var(--line);color:var(--text);white-space:nowrap;pointer-events:none;opacity:.95}
+  #ts{position:fixed;inset:0;z-index:120;--ts-ok:var(--ok);--ts-wn:var(--warn);--ts-rd:#FF5C7A;--ts-rail:#3A5A8C;--ts-rdt:#FF8CA0;--ts-okt:var(--ok);--ts-wnt:var(--warn)}
+  html[data-theme=light] #ts{--ts-ok:#0E9F6E;--ts-wn:#B7791F;--ts-rd:#D6264A;--ts-rail:#C5D2E3;--ts-rdt:#B3203F;--ts-okt:#0A7A55;--ts-wnt:#8A5A00}
+  #ts .ts-bd{position:absolute;inset:0;background:rgba(5,12,24,.55);animation:lgin .2s ease both}
+  #ts .ts-sh{position:absolute;left:0;right:0;bottom:0;top:calc(env(safe-area-inset-top,0px) + 56px);max-width:560px;margin:0 auto;display:flex;flex-direction:column;padding:10px 16px 0;border-radius:26px 26px 0 0;background:var(--surf);color:var(--text);box-shadow:0 -12px 40px rgba(0,0,0,.35);animation:tsup .28s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes tsup{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+  @keyframes tsleft{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}
+  #ts .ts-hl{flex:none;width:40px;height:5px;border-radius:3px;background:var(--ts-rail);margin:0 auto 10px}
+  #ts .ts-body{flex:1;min-height:0;overflow-y:auto;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 16px);overscroll-behavior:contain}
+  #ts .hd{flex:none;display:flex;align-items:center;gap:10px}#ts .tt{font-size:22px;font-weight:800}
+  #ts .ch{padding:3px 10px;border-radius:99px;font-weight:800;font-size:13px}
+  #ts .ch.ok{color:var(--ts-okt);background:color-mix(in srgb,var(--ts-ok) 16%,transparent)}#ts .ch.wn{color:var(--ts-wnt);background:color-mix(in srgb,var(--ts-wn) 16%,transparent)}#ts .ch.rd{color:var(--ts-rdt);background:color-mix(in srgb,var(--ts-rd) 16%,transparent)}
+  #ts .x{margin-left:auto;width:44px;height:44px;border-radius:12px;background:var(--surf-2);font-size:22px;color:var(--text)}
+  #ts .sb{flex:none;margin-top:4px;font-size:13px;color:var(--muted)}#ts .dzl{flex:none;margin-top:6px;font-size:13px;color:var(--ts-rdt)}
+  #ts .sm{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 10px}
+  #ts .sm div{min-width:0;padding:8px 10px;border-radius:12px;background:var(--surf-2);color:var(--muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#ts .sm b{display:block;margin-top:2px;font-size:16px;color:var(--text)}#ts .sm small{display:block;margin-top:1px;font-size:11.5px;overflow:hidden;text-overflow:ellipsis}
+  #ts .r{display:grid;grid-template-columns:62px 26px 1fr 46px;align-items:center;min-height:44px}
+  #ts .tm{display:flex;flex-direction:column;align-items:flex-end;text-align:right;font-size:15px;line-height:1.1}#ts .tm small,#ts .tm s{font-size:11px;color:var(--muted)}#ts .tm em{font-weight:700}
+  #ts .rl{position:relative;height:100%;min-height:44px}#ts .rl:before,#ts .rl:after{content:"";position:absolute;left:50%;width:3px;margin-left:-1.5px}
+  #ts .rl:before{top:0;height:50%;background:var(--ut)}#ts .rl:after{top:50%;height:50%;background:var(--lt)}
+  #ts .rl i{position:absolute;z-index:1;left:50%;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--c);box-shadow:0 0 0 3px var(--surf)}
+  #ts .n .rl i{width:17px;height:17px;margin:-8.5px 0 0 -8.5px;box-shadow:0 0 0 3px var(--surf),0 0 0 5px var(--lc)}
+  #ts .d .nm{color:var(--muted)}#ts .n .nm,#ts .e .nm{font-weight:800}#ts .sx .nm{text-decoration:line-through;color:var(--muted)}
+  #ts .nm{min-width:0;padding-left:4px;font-size:15px}#ts .bn{font-size:12px;color:var(--muted);text-align:right}
+  #ts .mv,#ts .mv .rl{min-height:38px}#ts .mt{font-size:12.5px;font-weight:700;color:var(--muted)}
+  #ts .ar{position:absolute;z-index:1;left:50%;top:50%;margin:-6px 0 0 -8px;border-left:8px solid transparent;border-right:8px solid transparent;border-top:13px solid var(--lc)}
+  #ts .lg{margin:8px 0 4px;font-size:11.5px;color:var(--muted)}#ts .lg i{display:inline-block;width:9px;height:9px;border-radius:50%;margin:0 4px 0 8px}
+  @media (orientation:landscape){#ts .ts-sh{left:auto;right:0;top:0;bottom:0;width:min(420px,56vw);max-width:none;margin:0;border-radius:0;padding-top:10px;animation-name:tsleft}#ts .ts-hl{display:none}}
   #tcard{position:fixed;left:12px;right:12px;bottom:calc(var(--tab) + env(safe-area-inset-bottom) + 12px);max-width:520px;margin:0 auto;z-index:45;padding:14px 16px;border-radius:18px;background:var(--surf);border:1px solid var(--line);box-shadow:0 12px 32px rgba(0,0,0,.4);transform:translateY(calc(100% + var(--tab) + 60px));visibility:hidden;transition:transform .25s cubic-bezier(.2,.8,.2,1),visibility 0s .25s}
   #tcard.show{transform:none;visibility:visible;transition:transform .25s cubic-bezier(.2,.8,.2,1),visibility 0s}
   #tcard .tx{position:absolute;right:8px;top:6px;width:32px;height:32px;font-size:22px;color:var(--muted)}
@@ -667,8 +694,8 @@
 <div id="toast"></div>
 
 <script>
-const API_URL = "https://script.google.com/macros/s/AKfycbxNvP3bZSEediB_oZaYtI42Z1mu3Rk1ktJr-uZLZAk93qNKpeVXQIdXN98sb1k6yzMUOQ/exec";
-const APP_VERSION = "1.22.3";
+const API_URL = "https://script.google.com/macros/s/AKfycbxWMhCq9DlfD1IRCIxbSjiWSLGDf1G-vuB1WzhbcPwiWttKx8CZ93hOXq17r8Eb_n01ng/exec";
+const APP_VERSION = "1.23.0";
 
 /* ---------- utilità ---------- */
 const $ = s => document.querySelector(s);
@@ -1580,7 +1607,62 @@ const endTxt = (t, dest, short) => !t.destAt ? '' : (t.destAt > Date.now() - 600
 const prettyStn = n => String(n || '').toLowerCase().replace(/(^|[\s\-'])([a-zà-ú])/g, (m, a, b) => a + b.toUpperCase());
 const platTxt = x => x.stopped ? (x.plat ? ` · <b>binario ${esc(x.plat)}</b>${x.platReal ? '' : ' (previsto)'}` : '')
   : (x.platNext ? ` · binario ${esc(x.platNext)}${x.platNextReal ? '' : ' previsto'}` : '');
-function trainInfo(x){
+/* ---------- scheda del treno: tutte le fermate con gli orari (tocco su freccia o riga, in verticale e in orizzontale) ---------- */
+const LINE_LIGHT = { chiusi: '#D2622F', empoli: '#1F7FC0', grosseto: '#A87A00', antico: '#7A5AD0' };   // colori delle linee piu' scuri per il tema chiaro
+let tsNum = null, tsData = null, tsGone = false, tsAt = 0;
+function openTrainSheet(x){
+  if (!x.stops || !x.stops.length){ trainInfoLite(x); return; }   // script non aggiornato
+  tsNum = x.num; tsData = x; tsGone = false; renderTrainSheet(true);
+}
+function closeTrainSheet(){ const el = document.getElementById('ts'); if (el) el.remove(); tsNum = null; tsData = null; }
+function refreshTrainSheet(){
+  if (!tsNum || !document.getElementById('ts')) return;
+  const f = trainData && trainData.trains.find(t => t.num === tsNum && t.stops && t.stops.length);
+  if (f){ tsData = f; tsGone = false; } else tsGone = true;   // treno uscito dalle linee o arrivato: restano gli ultimi dati
+  renderTrainSheet(false);
+}
+function tsHtml(x){
+  const L = lineById(x.line) || { name: '', color: '#F28A62' }, light = document.documentElement.getAttribute('data-theme') === 'light';
+  const lc = light ? (LINE_LIGHT[x.line] || L.color) : L.color, S = x.stops, n = S.length, now = Date.now();
+  let cur = -1; S.forEach((s, i) => { if (s.r) cur = i; });   // ultima fermata gia' effettuata
+  const stat = d => d <= 0 ? 'ok' : (d <= 5 ? 'wn' : 'rd');
+  let dzSeg = -1;   // tratta in cui si e' formato il ritardo (in rosso sulla linea)
+  if (x.dz && x.dz.m >= 2 && x.dz.a !== x.dz.b) for (let i = 0; i < n - 1; i++) if (normText(S[i].n) === normText(x.dz.a) && normText(S[i + 1].n) === normText(x.dz.b)) dzSeg = i;
+  const seg = k => k === dzSeg ? 'var(--ts-rd)' : (k < cur ? lc : 'var(--ts-rail)');
+  let rows = '';
+  S.forEach((s, i) => {
+    const ut = i === 0 ? 'transparent' : seg(i - 1), lt = i === n - 1 ? 'transparent' : (i === cur ? lc : seg(i));
+    const cls = i <= cur ? 'd' : (i === cur + 1 ? 'n' : (i === n - 1 ? 'e' : ''));
+    const diff = Math.abs((s.t || 0) - (s.p || 0)) >= 60000;
+    const tm = s.s ? '<small>soppressa</small>' : s.r ? '<b>' + hhmm(s.t) + '</b>' + (diff ? '<small>' + hhmm(s.p) + '</small>' : '') : (diff ? '<s>' + hhmm(s.p) + '</s>' : '') + '<em>' + hhmm(s.t) + '</em>';
+    rows += `<div class="r ${cls}${s.s ? ' sx' : ''}" style="--ut:${ut};--lt:${lt};--c:${s.s ? 'var(--ts-rail)' : 'var(--ts-' + stat(s.d || 0) + ')'}"><div class="tm">${tm}</div><div class="rl"><i></i></div><div class="nm">${esc(prettyStn(s.n))}</div><div class="bn">${s.b ? 'bin. ' + esc(s.b) : ''}</div></div>`;
+    if (i === cur && cur < n - 1){
+      const nx = S[cur + 1], mins = Math.max(0, Math.round(((nx.t || now) - now) / 60000));
+      rows += `<div class="r mv" style="--ut:${lc};--lt:var(--ts-rail)"><div class="tm"></div><div class="rl"><b class="ar"></b></div><div class="nm mt">${x.stopped && !tsGone ? 'ferma a ' + esc(prettyStn(s.n)) : 'tra ' + mins + ' min a ' + esc(prettyStn(nx.n))}</div><div class="bn"></div></div>`;
+    }
+  });
+  const dl = x.delay || 0, cc = stat(dl), first = S[0], last = S[n - 1], nxt = S[Math.min(cur + 1, n - 1)];
+  const chip = `<span class="ch ${cc}">${dl <= 0 ? 'in orario' : '+' + dl + ' min'}</span>`;
+  const dzl = (x.dz && x.dz.m >= 2 ? `<p class="dzl">${dzTxt(x.dz, true).replace(/^ritardo/, 'Ritardo formato:')}</p>` : '') + (x.mot ? `<p class="dzl">Motivo: ${esc(x.mot)}</p>` : '') + (tsGone ? '<p class="sb">Treno non più in linea: restano gli ultimi dati.</p>' : '');
+  const sm = `<div class="sm"><div>Partenza<b>${hhmm(first.t)}</b><small>${esc(prettyStn(first.n))}</small></div><div>Prossima<b>${hhmm(nxt.t)}</b><small>${esc(prettyStn(nxt.n))}</small></div><div>Arrivo<b>${hhmm(x.destAt || last.t)}</b><small>${esc(prettyStn(last.n))}</small></div></div>`;
+  const lg = '<p class="lg"><i style="background:var(--ts-ok)"></i>in orario<i style="background:var(--ts-wn)"></i>fino a 5 min<i style="background:var(--ts-rd)"></i>oltre 5 min · corsivo = stimato</p>';
+  return `<div class="ts-bd" data-ts-close></div><div class="ts-sh" role="dialog" aria-label="Fermate del treno ${escA(x.label)}"><div class="ts-hl"></div><div class="hd"><b class="tt">${esc(x.label)}</b>${chip}<button class="x" data-ts-close aria-label="Chiudi">×</button></div><p class="sb">${esc(prettyStn(first.n))} → ${esc(prettyStn(last.n))} · ${esc(L.name)}</p>${dzl}<div class="ts-body">${sm}${rows}${lg}</div></div>`;
+}
+function renderTrainSheet(first){
+  if (!tsData) return;
+  let el = document.getElementById('ts');
+  const old = el && el.querySelector('.ts-body'), keep = old ? old.scrollTop : 0;
+  if (!el){ el = document.createElement('div'); el.id = 'ts'; document.body.appendChild(el); }
+  const L = lineById(tsData.line), light = document.documentElement.getAttribute('data-theme') === 'light';
+  el.style.setProperty('--lc', light ? (LINE_LIGHT[tsData.line] || (L && L.color)) : (L && L.color) || '#F28A62');
+  el.innerHTML = tsHtml(tsData); tsAt = Date.now();
+  const sh = el.querySelector('.ts-sh'), body = el.querySelector('.ts-body');
+  if (window.matchMedia && matchMedia('(orientation: landscape)').matches) sh.style.paddingTop = (statusBarH() + 8) + 'px';   // in orizzontale: sotto la barra di stato
+  if (first){ const mv = body.querySelector('.mv'); if (mv) mv.scrollIntoView({ block: 'center' }); } else body.scrollTop = keep;
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('ts')) closeTrainSheet(); });
+
+function trainInfoLite(x){   // ripiego: scheda breve (script non ancora aggiornato, senza elenco fermate)
   const L = lineById(x.line); let c = $('#tcard'); const host = $('#fs') || document.body;
   if (c && c.parentNode !== host){ c.remove(); c = null; }
   if (!c){ c = document.createElement('div'); c.id = 'tcard'; host.appendChild(c); }
@@ -1766,7 +1848,7 @@ window.addEventListener('resize', fsOrientSoon); window.addEventListener('orient
 try { if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', fsOrientSoon); } catch(e){}
 function closeFs(){ const el = $('#fs'); if (el) el.remove(); const c = $('#tcard'); if (c && !document.body.contains(c.parentNode)) c.remove(); window.removeEventListener('resize', fsLayout); }
 function drawTrains(){
-  drawFs(); renderSheetTrains(); refreshCardTrains();
+  drawFs(); renderSheetTrains(); refreshCardTrains(); refreshTrainSheet();
   if (!document.querySelector('#trains')){ drawLineTrains(); return; }
   const svg = document.querySelector('.linemap svg'), box = $('#trains'); if (!svg || !box) return;
   const old = svg.querySelector('#trg'); if (old) old.remove();
@@ -1835,6 +1917,7 @@ function trainTick(){   // ogni secondo: aggiorna il conto alla rovescia e, scad
   const vis = document.querySelector('#fs') || document.querySelector('#trains') || document.querySelector('.segs');
   if (!vis){ clearInterval(trainTimer); return; }
   fsCountdown();
+  if (tsNum && document.getElementById('ts') && Date.now() - tsAt >= 20000) renderTrainSheet(false);   // aggiorna i minuti alla prossima fermata
   if (document.querySelector('#fs') && !document.hidden && Date.now() - avvisiAt >= 300000) loadAvvisi(false);
   const now = Date.now(), due = trainData && trainData.t ? trainData.t + trainPeriod + 2500 : trainTry + TRAIN_EVERY;
   const gap = trainMiss >= 4 ? TRAIN_EVERY : 10000;   // scaduto il tempo, riprova ogni 10 s (poi ogni minuto se il server non risponde)
@@ -1953,8 +2036,9 @@ document.addEventListener('click', e => {
   const fl = t.closest('[data-fsl],[data-fsline]');
   if (fl){ const v = fl.dataset.fsl !== undefined ? (fl.dataset.fsl || null) : fl.dataset.fsline; fsLine = (v && fsLine === v) ? null : v; haptic(8); drawFs(); return; }   // scegli la linea (tocca di nuovo per tornare a tutte)
   if (t.closest('[data-fs-close]')){ closeFs(); return; }
+  if (t.closest('[data-ts-close]')){ closeTrainSheet(); return; }
   if (t.closest('[data-tcard-close]')){ $('#tcard').classList.remove('show'); return; }
-  const tb = t.closest('[data-train]'); if (tb && trainData){ const x = trainData.trains[+tb.dataset.train]; if (x){ haptic(8); trainInfo(x); } return; }
+  const tb = t.closest('[data-train]'); if (tb && trainData){ const x = trainData.trains[+tb.dataset.train]; if (x){ haptic(8); openTrainSheet(x); } return; }
   const th = t.closest('[data-theme-set]'); if (th){ prefs.theme = th.dataset.themeSet; store.set('prefs', prefs); haptic(10); applyTheme(); renderSettings(); return; }
   const nc = t.closest('[data-near-cat]'); if (nc){ nearCat = nc.dataset.nearCat; nearN = 30; haptic(6); renderNear(); return; }
   if (t.closest('[data-near-more]')){ nearN += 30; renderNear(); return; }
