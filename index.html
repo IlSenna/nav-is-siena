@@ -100,8 +100,18 @@
   .field .ic{color:var(--accent-2)}
   .field input{flex:1;min-width:0;height:100%;background:transparent;border:0;outline:0;color:var(--text);font-size:16px}
   .field input::placeholder{color:#6F86A6}
-  .plus{flex:none;width:34px;height:34px;border-radius:11px;background:rgba(224,101,63,.16);color:var(--accent-2);font-size:22px;font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center}
-  .plus:active{background:rgba(224,101,63,.34)}
+  .mic{flex:none;width:36px;height:36px;border-radius:12px;background:rgba(224,101,63,.16);color:var(--accent-2);display:flex;align-items:center;justify-content:center}
+  .mic[hidden]{display:none}.mic:active{background:rgba(224,101,63,.34)}
+  .mic.rec{background:#FF3B5C;color:#fff;animation:micpulse 1.1s ease-in-out infinite}
+  @keyframes micpulse{0%,100%{box-shadow:0 0 0 0 rgba(255,59,92,.55)}50%{box-shadow:0 0 0 9px rgba(255,59,92,0)}}
+  .vbn{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 84px);z-index:65;max-width:460px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:10px 10px 10px 14px;border-radius:18px;background:var(--surf-2);border:1px solid var(--accent);box-shadow:0 10px 30px rgba(0,0,0,.35);animation:lgin .25s ease both}
+  .vbn .vt{flex:1;min-width:0}.vbn .vh{font-size:12px;font-weight:700;color:var(--muted)}.vbn .vq{margin-top:1px;font-size:16px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .vbn .vr{flex:none;position:relative;width:40px;height:40px}.vbn .vr svg{position:absolute;inset:0;transform:rotate(-90deg)}.vbn .vr circle{fill:none;stroke-width:3.5}
+  .vbn .vr .bg{stroke:rgba(128,150,180,.3)}.vbn .vr .fg{stroke:var(--accent);stroke-dasharray:107;animation:vring 3s linear forwards}@keyframes vring{from{stroke-dashoffset:0}to{stroke-dashoffset:107}}
+  .vbn .vr b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:800}
+  .vbn .vm{flex:none;width:40px;height:40px;border-radius:50%;background:#FF3B5C;color:#fff;display:flex;align-items:center;justify-content:center;animation:micpulse 1.1s ease-in-out infinite}
+  .vbn button{flex:none;height:36px;padding:0 12px;border-radius:11px;font-size:13.5px;font-weight:700}
+  .vbn .vg{background:linear-gradient(135deg,var(--accent-2),var(--accent));color:#fff}.vbn .vn{background:var(--surf);color:var(--text)}
   .tfilters{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:440px;margin:12px auto 0}
   .tf{height:38px;min-width:0;padding:0 4px;border-radius:12px;background:var(--surf);border:1px solid var(--line);color:var(--text);font-size:13px;font-weight:700;transition:background .15s,border-color .15s,color .15s,transform .1s}
   .tf:active{transform:scale(.97)}
@@ -612,6 +622,7 @@
 
 <!-- Icone (inline, funzionano offline) -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
   <symbol id="i-note" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
@@ -653,7 +664,7 @@
     <div class="field">
       <svg class="ic"><use href="#i-search"/></svg>
       <input id="q" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
-      <button class="plus" id="plus" type="button" aria-label="Inserisci il segno più">+</button>
+      <button class="mic" id="mic" type="button" aria-label="Ricerca vocale" hidden><svg class="ic"><use href="#i-mic"/></svg></button>
       <button class="clear" id="clear" aria-label="Pulisci"><svg class="ic"><use href="#i-x"/></svg></button>
     </div>
     <button class="btn-primary" id="go"><svg class="ic"><use href="#i-search"/></svg>Cerca</button>
@@ -696,7 +707,7 @@
 
 <script>
 const API_URL = "https://script.google.com/macros/s/AKfycbxWMhCq9DlfD1IRCIxbSjiWSLGDf1G-vuB1WzhbcPwiWttKx8CZ93hOXq17r8Eb_n01ng/exec";
-const APP_VERSION = "1.24.0";
+const APP_VERSION = "1.25.0";
 
 /* ---------- utilità ---------- */
 const $ = s => document.querySelector(s);
@@ -2099,6 +2110,9 @@ document.addEventListener('click', e => {
     }, 80);
     return;
   }
+  if (t.closest('[data-v-stop]')){ if (vStop) vStop(); return; }
+  if (t.closest('[data-v-go]')){ voiceGo(); return; }
+  if (t.closest('[data-v-cancel]')){ vbnClose(); return; }
   const tf = t.closest('[data-tf]'); if (tf){
     typeF = (typeF === tf.dataset.tf) ? null : tf.dataset.tf; syncTypeChips(); haptic(8);
     const q = qEl.value.trim();
@@ -2129,14 +2143,112 @@ $('#clear').addEventListener('click', () => { qEl.value = ''; syncClear(); home(
 qEl.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); search(); } });
 document.addEventListener('keydown', e => { const g = e.target && e.target.closest && e.target.closest('[data-line]'); if (g && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault(); lineScreen(g.dataset.line); } });
 qEl.addEventListener('input', syncClear);
-$('#plus').addEventListener('pointerdown', e => e.preventDefault());   // non toglie il focus: la tastiera resta aperta
-$('#plus').addEventListener('click', () => {   // inserisce + dove si trova il cursore (utile per 191+730)
-  const s0 = qEl.selectionStart == null ? qEl.value.length : qEl.selectionStart, e0 = qEl.selectionEnd == null ? s0 : qEl.selectionEnd;
-  qEl.value = qEl.value.slice(0, s0) + '+' + qEl.value.slice(e0);
-  qEl.focus(); try{ qEl.setSelectionRange(s0 + 1, s0 + 1); }catch(e){}
-  syncClear(); haptic(6);
-});
 function syncClear(){ $('#clear').classList.toggle('show', qEl.value.length > 0); }
+
+/* ---------- ricerca vocale: microfono nel campo, poi banner con conto alla rovescia di 3 secondi e ricerca automatica ----------
+   Motori: plugin nativo Capacitor «SpeechRecognition» (app Android, se installato nell'APK) oppure Web Speech API del browser (PC, iPhone/Safari).
+   Se nessuno dei due c'e', il pulsante resta nascosto. */
+const VOICE_LANG = 'it-IT', VOICE_DELAY = 3;
+const IT_NUM = {};   // parola italiana -> numero (0-999), generate: uno ... centonovantuno ... novecentonovantanove
+(function () {
+  const U = ['zero', 'uno', 'due', 'tre', 'quattro', 'cinque', 'sei', 'sette', 'otto', 'nove', 'dieci', 'undici', 'dodici', 'tredici', 'quattordici', 'quindici', 'sedici', 'diciassette', 'diciotto', 'diciannove'];
+  const T = ['', '', 'venti', 'trenta', 'quaranta', 'cinquanta', 'sessanta', 'settanta', 'ottanta', 'novanta'];
+  for (let n = 0; n <= 999; n++){
+    if (n === 0){ IT_NUM.zero = 0; continue; }
+    const h = Math.floor(n / 100), r = n % 100; let rest = '';
+    if (r < 20) rest = r ? U[r] : '';
+    else { let t = T[Math.floor(r / 10)]; const u = r % 10; if (u === 1 || u === 8) t = t.slice(0, -1); rest = t + (u ? U[u] : ''); }
+    let hw = h ? (h > 1 ? U[h] : '') + 'cento' : ''; if (hw && /^ott/.test(rest)) hw = hw.slice(0, -1);   // centottanta, centotto
+    IT_NUM[hw + rest] = n;
+  }
+})();
+const hasNum = w => Object.prototype.hasOwnProperty.call(IT_NUM, w);
+const noAcc = w => w.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+/* «centonovantuno più settecentotrenta» -> «191+730» */
+function voiceNorm(raw){
+  let t = String(raw || '').toLowerCase().replace(/[.,;:!?"“”«»]+(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
+  t = t.replace(/(^|\s)(virgola|punto)(?=\s|$)/g, ' , ').replace(/(^|\s)(più|piu|plus)(?=\s|$)/g, ' + ');
+  const tk = t.split(' '), out = [];
+  for (let i = 0; i < tk.length; i++){
+    const w = noAcc(tk[i]);
+    if (!hasNum(w)){ out.push(tk[i]); continue; }
+    let n = IT_NUM[w];
+    while (i + 1 < tk.length && hasNum(noAcc(tk[i + 1]))){   // parti separate: «cento novanta uno» -> 191
+      const m = IT_NUM[noAcc(tk[i + 1])];
+      if (n >= 2 && n <= 9 && m === 100) n *= 100;
+      else if (n >= 100 && n % 100 === 0 && m > 0 && m < 100) n += m;
+      else if (n % 10 === 0 && n % 100 >= 20 && m > 0 && m < 10) n += m;
+      else break;
+      i++;
+    }
+    out.push(String(n));
+  }
+  return out.join(' ').replace(/\s*\+\s*/g, '+').replace(/(\d)\s*,\s*(\d)/g, '$1+$2').replace(/\s+/g, ' ').trim();
+}
+
+const vNative = () => (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.SpeechRecognition) || null;
+const vWeb = () => window.SpeechRecognition || window.webkitSpeechRecognition || null;
+let vStop = null, vTimer = 0, vEl = null, vSafety = 0;
+function initMic(){ $('#mic').hidden = !(vNative() || vWeb()); }
+function setMic(on){ const m = $('#mic'); m.classList.toggle('rec', on); m.setAttribute('aria-pressed', on); }
+function vbn(html){ if (!vEl){ vEl = document.createElement('div'); vEl.className = 'vbn'; vEl.setAttribute('role', 'status'); document.body.appendChild(vEl); } vEl.innerHTML = html; }
+function vbnClose(){ clearInterval(vTimer); vTimer = 0; if (vEl){ vEl.remove(); vEl = null; } }
+function vbnListen(txt){
+  const q = vEl && vEl.querySelector('.vq');
+  if (q && vEl.querySelector('.vm')){ q.textContent = txt || '…'; return; }
+  vbn('<div class="vm"><svg class="ic"><use href="#i-mic"/></svg></div><div class="vt"><div class="vh">Sto ascoltando… parla ora</div><div class="vq">' + esc(txt || '…') + '</div></div><button class="vn" data-v-stop>Stop</button>');
+}
+function voiceCancel(){ if (vStop){ const f = vStop; vStop = null; try{ f(); }catch(e){} } clearTimeout(vSafety); setMic(false); vbnClose(); }
+function voiceDone(text, err){
+  clearTimeout(vSafety); vStop = null; setMic(false);
+  const t = voiceNorm(text);
+  if (!t){ vbnClose(); toast(err ? 'Ricerca vocale: ' + err : 'Non ho capito, riprova'); return; }
+  qEl.value = t; syncClear(); haptic(10);
+  let secs = VOICE_DELAY;
+  const draw = () => vbn('<div class="vr"><svg viewBox="0 0 40 40"><circle class="bg" cx="20" cy="20" r="17"/><circle class="fg" cx="20" cy="20" r="17"/></svg><b>' + secs + '</b></div><div class="vt"><div class="vh">Ricerca vocale · parte tra ' + secs + ' s</div><div class="vq">' + esc(t) + '</div></div><button class="vg" data-v-go>Cerca ora</button><button class="vn" data-v-cancel>Annulla</button>');
+  draw();
+  vTimer = setInterval(() => { secs--; if (secs > 0){ const b = vEl && vEl.querySelector('.vr b'), h = vEl && vEl.querySelector('.vh'); if (b) b.textContent = secs; if (h) h.textContent = 'Ricerca vocale · parte tra ' + secs + ' s'; } else voiceGo(); }, 1000);
+}
+function voiceGo(){ const q = qEl.value.trim(); vbnClose(); if (q && currentView === 'search') search(q); }
+function startVoice(){
+  voiceCancel();
+  const N = vNative(), W = vWeb();
+  if (!N && !W){ toast('Ricerca vocale non disponibile su questo dispositivo'); return; }
+  qEl.blur(); haptic(10); setMic(true); vbnListen('');
+  vSafety = setTimeout(() => { if (vStop) vStop(); }, 15000);   // sicurezza: dopo 15 s si ferma comunque
+  try{ if (N) voiceNative(N); else voiceWeb(W); }catch(e){ voiceDone('', e && e.message); }
+}
+function voiceWeb(W){
+  const rec = new W(); rec.lang = VOICE_LANG; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
+  let last = '', err = '';
+  rec.onresult = ev => { let t = ''; for (let i = 0; i < ev.results.length; i++) t += ev.results[i][0].transcript + ' '; last = t.trim(); vbnListen(last); };
+  rec.onerror = ev => { err = (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') ? 'microfono non consentito' : (ev.error === 'no-speech' || ev.error === 'aborted' ? '' : ev.error); };
+  rec.onend = () => { if (vStop) voiceDone(last, err); };
+  vStop = () => { try{ rec.stop(); }catch(e){} };
+  rec.start();
+}
+async function voiceNative(P){
+  let fin = false, last = '', h1 = null, h2 = null;
+  const end = (t, e) => { if (fin) return; fin = true; try{ h1 && h1.remove(); h2 && h2.remove(); }catch(x){} voiceDone(t, e); };
+  vStop = () => { try{ P.stop(); }catch(e){} setTimeout(() => end(last, ''), 400); };
+  try{
+    if (P.available){ const a = await P.available(); if (a && a.available === false) return end('', 'non disponibile su questo telefono'); }
+    if (P.checkPermissions){
+      let pm = await P.checkPermissions();
+      if (!pm || pm.speechRecognition !== 'granted'){ pm = P.requestPermissions ? await P.requestPermissions() : pm; if (!pm || pm.speechRecognition !== 'granted') return end('', 'microfono non consentito'); }
+    }
+    h1 = await P.addListener('partialResults', d => { const m = d && d.matches && d.matches[0]; if (m){ last = m; vbnListen(m); } });
+    h2 = await P.addListener('listeningState', d => { if (d && d.status === 'stopped') end(last, ''); });
+    const r = await P.start({ language: VOICE_LANG, maxResults: 1, partialResults: true, popup: false });
+    if (r && r.matches && r.matches[0]){ last = r.matches[0]; end(last, ''); }
+  }catch(e){ end(last, (e && e.message) || 'errore del microfono'); }
+}
+$('#mic').addEventListener('pointerdown', e => e.preventDefault());
+$('#mic').addEventListener('click', () => { if (vStop) voiceCancel(); else startVoice(); });
+qEl.addEventListener('input', () => { if (vTimer) vbnClose(); });   // se scrivi tu, la ricerca automatica si annulla
+document.addEventListener('visibilitychange', () => { if (document.hidden && (vStop || vTimer)) voiceCancel(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && (vStop || vTimer)) voiceCancel(); });
+initMic(); setTimeout(initMic, 1500);
 function setNet(){ document.body.classList.toggle('offline', netFail); }
 window.addEventListener('online', () => syncNow(true));   // syncNow invia prima le note in coda
 window.addEventListener('offline', () => { netFail = true; setNet(); syncNow(true); });
