@@ -168,6 +168,10 @@
   .fs-h .fs-x{font-size:22px;line-height:1;color:var(--text);padding:0 6px}
   .fs-body{flex:1;overflow-y:auto;padding:4px 12px 12px;-webkit-overflow-scrolling:touch}
   .fs-map svg{display:block;width:100%;height:auto}
+  @media (hover:hover) and (pointer:fine){   /* solo PC: barre di scorrimento nascoste (si scorre con rotella, trackpad, tastiera) */
+    *{scrollbar-width:none}
+    *::-webkit-scrollbar{display:none;width:0;height:0}
+  }
   @media (hover:hover) and (pointer:fine){   /* solo PC: grafico linee + avvisi fissi, scorre solo l'elenco dei treni */
     #fs .fs-body{display:flex;flex-direction:column;overflow:hidden}
     #fs .fs-lines,#fs .fs-map,#fs .fs-tick{flex:none}
@@ -714,7 +718,7 @@
 
 <script>
 const API_URL = "https://script.google.com/macros/s/AKfycbxWMhCq9DlfD1IRCIxbSjiWSLGDf1G-vuB1WzhbcPwiWttKx8CZ93hOXq17r8Eb_n01ng/exec";
-const APP_VERSION = "1.25.1";
+const APP_VERSION = "1.25.2";
 
 /* ---------- utilità ---------- */
 const $ = s => document.querySelector(s);
