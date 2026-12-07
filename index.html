@@ -718,7 +718,7 @@
 
 <script>
 const API_URL = "https://script.google.com/macros/s/AKfycbxWMhCq9DlfD1IRCIxbSjiWSLGDf1G-vuB1WzhbcPwiWttKx8CZ93hOXq17r8Eb_n01ng/exec";
-const APP_VERSION = "1.25.2";
+const APP_VERSION = "1.25.3";
 
 /* ---------- utilità ---------- */
 const $ = s => document.querySelector(s);
@@ -1431,6 +1431,7 @@ function showView(v){
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === v));
   if (v === 'favs') renderFavs();
   if (v === 'settings') renderSettings();
+  if (v === 'search' && lineCtx) setTimeout(drawLineTrains, 0);   // tornando su Cerca con una linea aperta, ridisegna i treni con le misure corrette
   if (v === 'near'){ nearN = 30; renderNear(); if (!userPos || Date.now() - userPos.t > 60000) locate(true); }
   window.scrollTo({ top: 0 });
 }
@@ -1749,6 +1750,7 @@ function drawLineTrains(){
   box.querySelectorAll('.tl').forEach(e => e.remove());
   const nodes = [...box.querySelectorAll('.seg .nd')], T = ((trainData && trainData.trains) || []).filter(t => t.line === lineCtx.L.id);
   if (nodes.length < 2 || !T.length) return;
+  if (!box.offsetParent && getComputedStyle(box).position !== 'fixed' && !box.getClientRects().length) return;   // vista nascosta: le misure sarebbero 0 e le frecce finirebbero tutte in alto a sinistra
   const br = box.getBoundingClientRect(), cy = nodes.map(n => { const r = n.getBoundingClientRect(); return [r.left + r.width / 2 - br.left, r.top + r.height / 2 - br.top]; });
   T.forEach(t => {
     const i = Math.min(nodes.length - 2, Math.max(0, Math.floor(t.pos))), f = Math.min(1, t.pos - i), a = cy[i], b = cy[i + 1];
@@ -2114,7 +2116,7 @@ document.addEventListener('click', e => {
   const tab = t.closest('.tab'); if (tab){ haptic(6); showView(tab.dataset.view); return; }
   const cl = t.closest('[data-ctr-line]'); if (cl){
     const c = cl.closest('.card'), it = c && registry.get(c.dataset.k), sp = it && spanOf(it);
-    haptic(8); lineScreen(cl.dataset.ctrLine);
+    haptic(8); if (currentView !== 'search') showView('search'); lineScreen(cl.dataset.ctrLine);   // da Vicino a me / Preferiti: prima si passa alla vista Cerca, altrimenti la linea si disegna in una vista nascosta
     if (sp) setTimeout(() => {   // scorre sulla tratta del punto e la evidenzia un attimo
       const b = document.querySelector('.segs [data-seg="' + Math.min(sp.a, Math.max(0, sp.L.st.length - 2)) + '"]'), r = b && b.closest('.seg');
       if (r){ r.scrollIntoView({ block: 'center' }); r.classList.add('flash'); setTimeout(() => r.classList.remove('flash'), 2000); }
