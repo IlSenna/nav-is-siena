@@ -94,6 +94,13 @@
   .view.active{display:block}
   @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 
+  /* ===== Avviso scorrevole in Cerca ===== */
+  .warnbar{display:flex;align-items:center;height:34px;margin:0 0 12px;border-radius:12px;background:#0B1F3A;border:1px solid rgba(245,184,75,.55);overflow:hidden}
+  .warnbar-vp{flex:1;min-width:0;overflow:hidden;white-space:nowrap}
+  .warnbar-tx{display:inline-block;padding-left:100%;font-size:13px;font-weight:800;color:#fff;animation:warnscroll 22s linear infinite}
+  .warnbar:active .warnbar-tx{animation-play-state:paused}
+  @keyframes warnscroll{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+  @media (prefers-reduced-motion:reduce){.warnbar{height:auto;min-height:34px;padding:6px 10px}.warnbar-tx{animation:none;padding-left:0;white-space:normal}.warnbar-vp{white-space:normal}}
   /* ===== Ricerca ===== */
   .field{display:flex;align-items:center;gap:10px;height:54px;padding:0 8px 0 15px;background:var(--surf);border:2px solid var(--accent);border-radius:16px;box-shadow:0 0 0 3px rgba(224,101,63,.14),0 6px 18px rgba(224,101,63,.12);transition:border-color .15s,box-shadow .15s}
   .field:focus-within{border-color:var(--accent-2);box-shadow:0 0 0 5px rgba(224,101,63,.24),0 6px 22px rgba(224,101,63,.2)}
@@ -672,6 +679,7 @@
 
 <main>
   <section id="view-search" class="view active">
+    <div class="warnbar" role="alert"><div class="warnbar-vp"><span class="warnbar-tx">⚠️ IMPORTANTE - L'app NON è un sistema di Protezione - Per lavorare prendere accordi con DCO -</span></div></div>
     <div class="field">
       <svg class="ic"><use href="#i-search"/></svg>
       <input id="q" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
@@ -718,7 +726,7 @@
 
 <script>
 const API_URL = "https://script.google.com/macros/s/AKfycbxWMhCq9DlfD1IRCIxbSjiWSLGDf1G-vuB1WzhbcPwiWttKx8CZ93hOXq17r8Eb_n01ng/exec";
-const APP_VERSION = "1.25.3";
+const APP_VERSION = "1.25.4";
 
 /* ---------- utilità ---------- */
 const $ = s => document.querySelector(s);
