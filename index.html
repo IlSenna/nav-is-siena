@@ -732,7 +732,7 @@
 
 <script>
 const API_URL = "https://script.google.com/macros/s/AKfycbxWMhCq9DlfD1IRCIxbSjiWSLGDf1G-vuB1WzhbcPwiWttKx8CZ93hOXq17r8Eb_n01ng/exec";
-const APP_VERSION = "1.25.9";
+const APP_VERSION = "1.25.10";
 
 /* ---------- utilità ---------- */
 const $ = s => document.querySelector(s);
@@ -1060,7 +1060,12 @@ function viaRow(it){
     : `<div class="row via">${ic('route','sm')}<span>Passa prima da: <b>${esc(v.nome)}</b></span></div>`;
 }
 /* ---------- rendering ---------- */
-const iconOf = it => { const a = normText(it.attributo); return /^pl|passaggioalivello/.test(a) ? 'pl' : /segnal/.test(a) ? 'sig' : /^fv|fabbricatoviaggiatori|stazione/.test(a) ? 'fv' : /\bAT\s?\d+\b/i.test(String(it.info || '')) ? 'at' : 'pin'; };   // AT 1, AT2, AT 6…: sta nel campo Informazioni; vale solo se l'attributo non indica già PL / segnale / stazione   // Blocco e gli altri tipi restano col segnaposto
+const AT_RE = /\bA\.?T\.?[\s\-:.°ºn]*\d+/i;   // AT 1, AT2, AT-6, AT: 7, AT n. 8, A.T. 9…
+const iconOf = it => {
+  if (AT_RE.test([it.info, it.localita, it.attributo, it.tratta].join(' | '))) return 'at';   // AT vince su tutto
+  const a = normText(it.attributo);
+  return /^pl|passaggioalivello/.test(a) ? 'pl' : /segnal/.test(a) ? 'sig' : /^fv|fabbricatoviaggiatori|stazione/.test(a) ? 'fv' : 'pin';   // Blocco e gli altri tipi restano col segnaposto
+};
 const lineColorOf = it => { const n = normText(it.linea); if (!n) return ''; const L = LINES.find(l => l.kw.every(k => n.includes(k))); return L ? L.color : ''; };
 function card(it, q, max, i){
   const k = keyOf(it); registry.set(k, it);
