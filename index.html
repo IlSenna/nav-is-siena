@@ -355,8 +355,7 @@
   .ctr{cursor:pointer}
   .ctr:active{background:rgba(255,255,255,.08)}
   .ctr .ctr-go{margin-left:auto;font-size:12px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--accent-2)}
-  .seg.flash{animation:segflash 2s ease-out}
-  @keyframes segflash{0%,55%{background:rgba(224,101,63,.22)}100%{background:transparent}}
+  .seg.focus{border-radius:14px;background:rgba(224,101,63,.14);box-shadow:0 0 0 2px #E0653F,0 0 16px rgba(224,101,63,.35)}   /* tratta/stazione di arrivo da "Treni nelle vicinanze": resta evidenziata finché non si esce dalla linea */
   .ctr .trz-h{justify-content:space-between;padding-bottom:2px;font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
   .ctr .none{padding:6px 0 8px;font-size:12px;color:var(--muted)}
   html[data-theme=light] .ctr{background:rgba(11,31,58,.04)}
@@ -726,7 +725,7 @@
 
 <script>
 const API_URL = "https://script.google.com/macros/s/AKfycbxWMhCq9DlfD1IRCIxbSjiWSLGDf1G-vuB1WzhbcPwiWttKx8CZ93hOXq17r8Eb_n01ng/exec";
-const APP_VERSION = "1.25.4";
+const APP_VERSION = "1.25.6";
 
 /* ---------- utilità ---------- */
 const $ = s => document.querySelector(s);
@@ -1086,14 +1085,14 @@ function home(){
   $('#view-search').classList.remove('in-lines');
   shownKind = null; activeFilter = null; lineCtx = null;
   const hasR = recents.length > 0;
-  const list = hasR ? recents : ['191+730', 'Siena - Chiusi', 'PL', 'Segnale'];
+  const list = hasR ? recents : ['191+730', 'Siena - Chiusi'];
   out.innerHTML = `
     <div class="sec-title">${hasR ? 'Ricerche recenti' : 'Prova con'}</div>
     <div class="chips">${hasR
       ? list.map((t, i) => `<div class="chip chip-r"><button class="cq" data-q="${escA(t)}">${ic('clock','sm')}${esc(t)}</button><button class="cx" data-del-recent="${i}" aria-label="Rimuovi dalla cronologia">${ic('x','sm')}</button></div>`).join('')
       : list.map(t => `<button class="chip" data-q="${escA(t)}">${ic('search','sm')}${esc(t)}</button>`).join('')}</div>
     ${db && db.rows
-      ? `<div class="dbinfo">${ic('route','sm')}<span>Dati offline: <b>${db.rows.length}</b> punti · aggiornati il ${fmtDT(db.t)}</span></div>`
+      ? ''
       : `<div class="dbinfo warn">${ic('alert','sm')}<span>Nessun dato offline salvato. Con la rete attiva vai in Impostazioni → Sincronizza ora per usare l'app anche senza connessione.</span></div>`}
     <div class="sec-title">Navigazione per linee · premi sulla linea di interesse per iniziare ·</div>
     <div class="fshint">${ic('info','sm')}<span>Per attivare la funzione Circolazione Treni, ruota il telefono in orizzontale o premi <button class="rot-btn" data-fs-open aria-label="Ruota lo schermo in orizzontale">${ic('rotate')}</button></span></div>
@@ -2125,9 +2124,9 @@ document.addEventListener('click', e => {
   const cl = t.closest('[data-ctr-line]'); if (cl){
     const c = cl.closest('.card'), it = c && registry.get(c.dataset.k), sp = it && spanOf(it);
     haptic(8); if (currentView !== 'search') showView('search'); lineScreen(cl.dataset.ctrLine);   // da Vicino a me / Preferiti: prima si passa alla vista Cerca, altrimenti la linea si disegna in una vista nascosta
-    if (sp) setTimeout(() => {   // scorre sulla tratta del punto e la evidenzia un attimo
+    if (sp) setTimeout(() => {   // scorre sulla tratta del punto e la evidenzia con un bordo (resta finché non si esce dalla linea)
       const b = document.querySelector('.segs [data-seg="' + Math.min(sp.a, Math.max(0, sp.L.st.length - 2)) + '"]'), r = b && b.closest('.seg');
-      if (r){ r.scrollIntoView({ block: 'center' }); r.classList.add('flash'); setTimeout(() => r.classList.remove('flash'), 2000); }
+      if (r){ document.querySelectorAll('.seg.focus').forEach(x => x.classList.remove('focus')); r.classList.add('focus'); r.scrollIntoView({ block: 'center' }); }
     }, 80);
     return;
   }
