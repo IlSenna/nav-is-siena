@@ -762,7 +762,7 @@
 
 <script>
 const API_URL = "https://script.google.com/macros/s/AKfycbxWMhCq9DlfD1IRCIxbSjiWSLGDf1G-vuB1WzhbcPwiWttKx8CZ93hOXq17r8Eb_n01ng/exec";
-const APP_VERSION = "1.28.2";
+const APP_VERSION = "1.28.3";
 
 /* ---------- utilità ---------- */
 const $ = s => document.querySelector(s);
@@ -1724,7 +1724,7 @@ function animTrains(){   // ogni secondo: sposta le frecce secondo gli orari
   if (!ch) return;
   try{
     const fs = $('#fs');
-    if (fs){ const m = fs.querySelector('.fs-map'); if (m) m.innerHTML = fsLine ? fsZoomSvg(fsLine) : fsSvg(); }
+    if (fs){ const m = fs.querySelector('.fs-map'); if (m) paintFsMap(m); }
     else if (document.querySelector('#trains')) paintHomeTrains();
     else drawLineTrains();
   }catch(e){}
@@ -1960,13 +1960,20 @@ function renderStnBoard(){
 }
 const lblHit = (tx, id, i) => tx.replace('<text ', `<text data-fsstn="${id}:${i}" fill="transparent" stroke="transparent" stroke-width="8" `).replace(/ style="[^"]*"/, ' style="pointer-events:all;cursor:pointer"');   // copia invisibile del nome stazione, sopra la linea: il tocco sul nome apre il monitor
 const stnHits = (pts, r) => pts.map(q => `<circle data-fsstn="${q.id}:${q.i}" cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="${r}" fill="transparent" style="pointer-events:all;cursor:pointer"/>`).join('');
+let fsVB = null;   // riquadro dello schema generale, misurato sull'ingombro reale (cosi' riempie lo schermo e resta centrato)
+function fitFsMap(svg){
+  const g = svg && svg.querySelector('#fsst'); if (!g || fsVB) return;
+  try{ const b = g.getBBox(); if (!(b.width > 50)) return; const ml = 22, mr = 6;   // a sinistra un po' piu' di margine: il numero di un treno fermo a Empoli sporge oltre la stazione
+    fsVB = [(b.x - ml).toFixed(1), -24, (b.width + ml + mr).toFixed(1), 239].join(' '); svg.setAttribute('viewBox', fsVB); }catch(e){}
+}
+function paintFsMap(m){ m.innerHTML = fsLine ? fsZoomSvg(fsLine) : fsSvg(); if (!fsLine) fitFsMap(m.querySelector('svg')); }
 function fsSvg(){
   const tp = (x, y) => (x * FS_X).toFixed(1) + ' ' + (FS_CY + (y - 88) * FS_Y).toFixed(1);
   const pl = (id, pts) => `<path d="M${pts.map(q => tp(q[0], q[1])).join(' L')}" stroke="${lineById(id).color}" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
   const eC = lineById('empoli').color, x3 = fsPoint('empoli', 3).x, x6 = fsPoint('empoli', 6).x, yy = FS_CY, sw = DBL_SW;   // x3 > x6 (Empoli e' a sinistra)
   const eLine = `<path d="M${(179 * FS_X).toFixed(1)} ${yy} L${x3.toFixed(1)} ${yy} M${x6.toFixed(1)} ${yy} L${empX(24 * FS_X).toFixed(1)} ${yy}" stroke="${eC}" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`
     + [-1, 1].map(k => `<path d="M${x3.toFixed(1)} ${yy} L${(x3 - sw).toFixed(1)} ${yy + k * DBL_OFF} L${(x6 + sw).toFixed(1)} ${yy + k * DBL_OFF} L${x6.toFixed(1)} ${yy}" stroke="${eC}" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
-  let h = pl('antico', [[251, 52], [251, 74], [294.4, 124]]) + eLine + pl('chiusi', MAP_PATH.chiusi) + pl('grosseto', MAP_PATH.grosseto);
+  let h = '<g id="fsst">' + pl('antico', [[251, 52], [251, 74], [294.4, 124]]) + eLine + pl('chiusi', MAP_PATH.chiusi) + pl('grosseto', MAP_PATH.grosseto);
   let lbl = '';
   Object.keys(MAP_PATH).forEach(id => {
     const L = lineById(id), side = id === 'empoli' ? { rot: -42, anc: 'start', dy: -9 } : id === 'chiusi' ? { rot: -42, anc: 'start', dy: -9 } : { rot: 42, anc: 'start', dy: 13 };
@@ -1984,6 +1991,7 @@ function fsSvg(){
   h += `<rect x="${179 * FS_X - 30}" y="${FS_CY - 15}" width="60" height="30" rx="15" style="fill:var(--text);stroke:var(--bg-2)" stroke-width="5"/><text x="${179 * FS_X}" y="${FS_CY + 5}" text-anchor="middle" font-size="14" style="font-family:'Nunito','Manrope',sans-serif;font-weight:800;fill:var(--bg)">Siena</text>`;
   h += ['chiusi', 'grosseto'].map(id => `<path d="M${MAP_PATH[id].map(q => tp(q[0], q[1])).join(' L')}" data-fsline="${id}" stroke="transparent" stroke-width="26" fill="none" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:stroke"/>`).join('')
     + `<path d="M${(179 * FS_X).toFixed(1)} ${FS_CY} L${empX(24 * FS_X).toFixed(1)} ${FS_CY}" data-fsline="empoli" stroke="transparent" stroke-width="26" fill="none" style="pointer-events:stroke"/>`;   // tocca una linea per ingrandirla
+  h += '</g>';   // fine della parte fissa dello schema (serve a misurarne l'ingombro)
   h += stnHits([{ id: 'chiusi', i: 0, x: 179 * FS_X, y: FS_CY }].concat(...Object.keys(MAP_PATH).map(id => lineById(id).st.map((n, i) => { if (i === 0) return null; const q = fsPoint(id, i); return { id, i, x: q.x, y: q.y }; }).filter(Boolean))), 11);
   h += lbl;
   const T = (trainData && trainData.trains) || [];
@@ -1999,7 +2007,7 @@ function fsSvg(){
     return { t, i, nx, ny, x: tx, y: ty, a: p.ang + (t.dir < 0 ? 180 : 0), k, up: LBL_BELOW.has(t.line), ov }; }).filter(Boolean);
   h += fsTrainsSvg(items, 1.35, DBL_OFF);
   const ex = Math.ceil(empX(24 * FS_X) < 48 ? 48 - empX(24 * FS_X) : 0);   // spazio in piu' a sinistra, cosi' lo schema resta centrato e intero
-  return `<svg viewBox="${-ex} -24 ${770 + ex} 239" role="group" aria-label="Schema a schermo intero con i treni">${h}</svg>`;
+  return `<svg viewBox="${fsVB || (-ex + ' -24 ' + (770 + ex) + ' 239')}" role="group" aria-label="Schema a schermo intero con i treni">${h}</svg>`;
 }
 /* ---------- zoom su una linea (vista orizzontale): la linea a tutta larghezza, stazioni distribuite, solo i suoi treni ---------- */
 let fsLine = null;   // linea ingrandita (null = schema generale)
@@ -2049,7 +2057,7 @@ function drawFs(){
       <span>${tr}${t.dz && t.dz.m >= 2 ? '<small class="dzs">' + dzTxt(t.dz) + '</small>' : ''}${t.mot ? '<small class="dzs">' + esc(t.mot) + '</small>' : ''}</span>
       <span class="fp">${t.stopped ? (t.plat ? 'bin. ' + esc(t.plat) : '') : (t.platNext ? 'bin. ' + esc(t.platNext) : '')}</span>
       <span class="dl${t.delay >= 5 ? ' late' : ''}">${delTxt(t.delay)}</span></div>`; }).join('');
-  el.querySelector('.fs-map').innerHTML = fsLine ? fsZoomSvg(fsLine) : fsSvg();
+  paintFsMap(el.querySelector('.fs-map'));
   el.querySelector('.fs-sum').innerHTML = (rows ? `<div class="fr fh"><span>Treno</span><span>Linea</span><span>Direzione</span><span>Tratta</span><span>Binario</span><span>Ritardo</span></div>` + rows
     : (!trainErr && !trainData ? trainsLoading() : `<div class="none" style="padding:10px 4px">${trainErr ? esc(trainErr) : 'Nessun treno in circolazione ' + (fsLine ? 'su ' + lineById(fsLine).name : 'sulle tre linee') + ' in questo momento.'}</div>`));
   el.querySelector('.fs-when').textContent = '';   // niente «agg. hh:mm» nella testata
@@ -2081,7 +2089,7 @@ function openFs(){
   el.innerHTML = `<div class="fs-h"><b>Treni in circolazione<span class="fs-n"></span></b><span class="fs-clk"></span><span class="fs-when"></span><span class="fs-cd"></span><button class="fs-rot" data-fs-close aria-label="Torna in verticale">${ic('rotate')}</button><button class="fs-x" data-fs-close aria-label="Chiudi">×</button></div>
     <div class="fs-body"><div class="fs-lines" role="group" aria-label="Linea da ingrandire"><button type="button" data-fsl="" aria-pressed="true">Tutte<em></em></button><button type="button" data-fsl="chiusi" style="--c:${lineById('chiusi').color}"><i></i>Chiusi<em></em></button><button type="button" data-fsl="empoli" style="--c:${lineById('empoli').color}"><i></i>Empoli<em></em></button><button type="button" data-fsl="grosseto" style="--c:${lineById('grosseto').color}"><i></i>Grosseto<em></em></button></div><div class="fs-map"></div><div class="fs-tick" hidden>${ic('info','sm')}<div class="fs-tick-vp"><div class="fs-tick-tx"></div></div></div><div class="fs-sum"></div><div class="none fs-note">Dati presi da «ViaggiaTreno» · posizione stimata dagli orari, non GPS ·</div></div>`;
   document.body.appendChild(el); fsLayout(); window.addEventListener('resize', fsLayout);
-  fsLine = null; drawFs(); drawAvvisi(); loadAvvisi(false); startTrains(); haptic(10); wakeOn();
+  fsLine = null; fsVB = null; drawFs(); drawAvvisi(); loadAvvisi(false); startTrains(); haptic(10); wakeOn();
 }
 /* la vista a schermo intero si apre solo ruotando il telefono in orizzontale sulla Home e si chiude tornando in verticale */
 const isLandscape = () => { try { if (screen.orientation && screen.orientation.type) return screen.orientation.type.indexOf('landscape') === 0; } catch(e){} return innerWidth > innerHeight; };
