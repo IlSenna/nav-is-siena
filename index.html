@@ -163,13 +163,15 @@
   .linemap .trn path{stroke:var(--bg-2);stroke-width:2.4;stroke-linejoin:round;paint-order:stroke}
   .linemap .trn g,.linemap .trn{filter:drop-shadow(0 0 1.5px rgba(0,0,0,.6))}
   .linemap .trn.stop path{opacity:.75}
-  .linemap .trn.ov path{opacity:.4}
+  .linemap .trn.ov path{opacity:.8}
   #fs{position:fixed;left:0;top:0;z-index:70;background:var(--bg);color:var(--text);display:flex;flex-direction:column;overflow:hidden;transform-origin:0 0}
   #fs{box-sizing:border-box}
   #fs.rot{padding-left:env(safe-area-inset-top,0px)}
   #fs:not(.rot){padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
   .fs-h{flex:none;display:flex;align-items:center;gap:10px;padding:2px 12px;min-height:30px;border-bottom:1px solid var(--line);background:var(--bg-2)}
+  .fs-h{position:relative}
   .fs-h b{font-size:13.5px;font-weight:800;flex:1}
+  .fs-h .fs-clk{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:13px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums;pointer-events:none}
   .fs-h .fs-when{font-size:12px;color:var(--muted)}
   .fs-h .fs-cd{min-width:104px;text-align:right;font-size:12px;font-weight:700;color:var(--accent-2);font-variant-numeric:tabular-nums;white-space:nowrap}
   .fs-h button{font-size:12.5px;font-weight:700;color:var(--accent-2);padding:2px 8px}
@@ -193,7 +195,29 @@
   .fs-map .trn{cursor:pointer}
   #fs #tcard{bottom:12px}
   .fs-map .trn.stop path{opacity:.85}
-  .fs-map .trn.ov path{opacity:.4}
+  .fs-map .trn.ov path{opacity:.8}
+  /* monitor arrivi/partenze di una stazione (tocco sulla stazione, vista orizzontale) */
+  #stb{position:absolute;z-index:6;right:0;bottom:0;width:min(470px,62%);display:flex;flex-direction:column;background:#0A1F44;color:#fff;box-shadow:-10px 0 30px rgba(0,0,0,.45);font-variant-numeric:tabular-nums}
+  #stb .stb-h{flex:none;display:flex;align-items:center;gap:8px;padding:8px 10px;background:#12356B}
+  #stb .stb-h b{flex:1;min-width:0;font-size:18px;font-weight:800;letter-spacing:.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #stb .stb-tabs{display:flex;gap:4px}
+  #stb .stb-tabs button{height:28px;padding:0 12px;border-radius:99px;font-size:12.5px;font-weight:800;color:#BBD0F0;background:rgba(255,255,255,.08)}
+  #stb .stb-tabs button.sel{color:#0A1F44;background:#FFD34D}
+  #stb .stb-x{width:32px;height:32px;font-size:22px;line-height:1;color:#fff}
+  #stb .stb-t{flex:1;min-height:0;overflow-y:auto;padding:0 8px;-webkit-overflow-scrolling:touch}
+  #stb .stb-r{display:grid;grid-template-columns:62px 1fr 44px 42px;gap:6px;align-items:center;min-height:44px;padding:4px 2px;border-bottom:1px solid rgba(255,255,255,.1)}
+  #stb .stb-r.hd{position:sticky;top:0;z-index:1;min-height:28px;background:#0A1F44;font-size:10.5px;font-weight:800;letter-spacing:.6px;color:#8FB0E0;text-transform:uppercase}
+  #stb .stb-r b{display:block;font-size:14px;font-weight:800}
+  #stb .stb-r small{display:block;margin-top:1px;font-size:11px;color:#BBD0F0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #stb .stb-r .tm{font-size:19px;font-weight:800;color:#FFD34D;line-height:1.05}
+  #stb .stb-r .tm s{text-decoration:none;display:block;font-size:10.5px;font-weight:600;color:#8FB0E0}
+  #stb .stb-r .dl{font-size:13px;font-weight:800;text-align:right;color:#7BE0A8}
+  #stb .stb-r .dl.late{color:#FF7A8E}
+  #stb .stb-r .bn{font-size:16px;font-weight:800;text-align:center}
+  #stb .stb-r .st{display:inline-block;margin-top:2px;font-size:10.5px;font-weight:800;color:#FFD34D;letter-spacing:.4px}
+  #stb .stb-r.sx{opacity:.55}#stb .stb-r.sx .st{color:#FF7A8E}
+  #stb .stb-n{padding:18px 6px;font-size:13px;color:#BBD0F0}
+  #stb .stb-f{flex:none;padding:6px 10px;font-size:10.5px;color:#8FB0E0;background:#0A1F44;border-top:1px solid rgba(255,255,255,.1)}
   .fs-lines{display:flex;justify-content:center;gap:8px;margin:6px 0 0}
   .fs-lines button{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:99px;background:var(--surf);border:1px solid var(--line);font-size:12.5px;font-weight:700;color:var(--text);transition:background .15s,border-color .15s}
   .fs-lines button i{flex:none;width:9px;height:9px;border-radius:50%;background:var(--c)}
@@ -229,7 +253,7 @@
   .tl svg{width:22px;height:22px;transform:rotate(var(--r));filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
   .tl svg path{fill:var(--c);stroke:var(--bg-2);stroke-width:2.2;stroke-linejoin:round;paint-order:stroke}
   .tl.stop svg{opacity:.8}
-  .tl.ov svg{opacity:.4}
+  .tl.ov svg{opacity:.8}
   .tl em{position:absolute;left:36px;top:50%;transform:translateY(-50%);font-style:normal;font-size:11px;font-weight:800;padding:2px 7px;border-radius:99px;background:var(--surf);border:1px solid var(--line);color:var(--text);white-space:nowrap;pointer-events:none;opacity:.95}
   #ts{position:fixed;inset:0;z-index:120;--ts-ok:var(--ok);--ts-wn:var(--warn);--ts-rd:#FF5C7A;--ts-rail:#3A5A8C;--ts-rdt:#FF8CA0;--ts-okt:var(--ok);--ts-wnt:var(--warn)}
   html[data-theme=light] #ts{--ts-ok:#0E9F6E;--ts-wn:#B7791F;--ts-rd:#D6264A;--ts-rail:#C5D2E3;--ts-rdt:#B3203F;--ts-okt:#0A7A55;--ts-wnt:#8A5A00}
@@ -248,11 +272,13 @@
   #ts .sm{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 10px}
   #ts .sm div{min-width:0;padding:8px 10px;border-radius:12px;background:var(--surf-2);color:var(--muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#ts .sm b{display:block;margin-top:2px;font-size:16px;color:var(--text)}#ts .sm small{display:block;margin-top:1px;font-size:11.5px;overflow:hidden;text-overflow:ellipsis}
   #ts .r{display:grid;grid-template-columns:62px 26px 1fr 46px;align-items:center;min-height:44px}
-  #ts .tm{display:flex;flex-direction:column;align-items:flex-end;text-align:right;font-size:15px;line-height:1.1}#ts .tm small,#ts .tm s{font-size:11px;color:var(--muted)}#ts .tm em{font-weight:700}
+  #ts .tm{display:flex;flex-direction:column;align-items:flex-end;text-align:right;font-size:15px;line-height:1.1}#ts .tm small,#ts .tm s{font-size:11px;color:var(--muted);text-decoration:none}#ts .tm em{font-weight:700}
   #ts .rl{position:relative;height:100%;min-height:44px}#ts .rl:before,#ts .rl:after{content:"";position:absolute;left:50%;width:3px;margin-left:-1.5px}
   #ts .rl:before{top:0;height:50%;background:var(--ut)}#ts .rl:after{top:50%;height:50%;background:var(--lt)}
   #ts .rl i{position:absolute;z-index:1;left:50%;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--c);box-shadow:0 0 0 3px var(--surf)}
   #ts .r:not(.d) .rl i{box-sizing:border-box;background:var(--surf);border:2.5px solid var(--ts-rail)}   /* fermata non ancora raggiunta: pallino vuoto (verde/rosso solo quando il treno e' arrivato davvero) */
+  #ts .at .rl i{box-shadow:0 0 0 3px var(--surf),0 0 0 5px var(--lc)}
+  #ts .at .nm{font-weight:800}
   #ts .n .rl i{width:17px;height:17px;margin:-8.5px 0 0 -8.5px;border:3px solid var(--lc);box-shadow:0 0 0 3px var(--surf)}
   #ts .d .nm{color:var(--muted)}#ts .n .nm,#ts .e .nm{font-weight:800}#ts .sx .nm{text-decoration:line-through;color:var(--muted)}
   #ts .nm{min-width:0;padding-left:4px;font-size:15px}#ts .bn{font-size:12px;color:var(--muted);text-align:right}
@@ -736,7 +762,7 @@
 
 <script>
 const API_URL = "https://script.google.com/macros/s/AKfycbxWMhCq9DlfD1IRCIxbSjiWSLGDf1G-vuB1WzhbcPwiWttKx8CZ93hOXq17r8Eb_n01ng/exec";
-const APP_VERSION = "1.26.0";
+const APP_VERSION = "1.28.0";
 
 /* ---------- utilità ---------- */
 const $ = s => document.querySelector(s);
@@ -1653,7 +1679,7 @@ function stopsOnLine(t, now){   // fermate sulla linea (indice stazione), senza 
 }
 function prepTrain(t, now){
   const key = t.line + '|' + t.num, M = stopsOnLine(t, now);
-  t.posSrv = t.pos;
+  t.posSrv = t.pos; t.stSrv = !!t.stopped;   // stato «fermo» dato dallo script: fisso fino ai dati successivi
   if (M.length >= 2 && M[M.length - 1].i !== M[0].i){ t.dir = M[M.length - 1].i > M[0].i ? 1 : -1; dirMem.set(key, t.dir); }   // verso dalla sequenza delle fermate
   else if (dirMem.has(key)) t.dir = dirMem.get(key);
   else { t.dir = t.dir < 0 ? -1 : 1; dirMem.set(key, t.dir); }
@@ -1667,13 +1693,16 @@ function livePos(t, now){
   if (c === M.length - 1){ t.stopped = true; t.last = a.n; return a.i; }   // arrivato a fine corsa
   const b = M[c + 1], D = (trainData && trainData.t) || 0;
   let dep = a.t;                                               // partenza dalla fermata
-  if (t.stopped) dep = Math.max(a.t + Math.min(DWELL, (b.t - a.t) / 3), D + 30000);
+  if (t.stSrv) dep = Math.max(a.t + Math.min(DWELL, (b.t - a.t) / 3), D + 30000);
   if (now < dep){ t.stopped = true; t.last = a.n; t.next = b.n; t.eta = b.t; return a.i; }   // ancora in stazione
   t.stopped = false; t.last = a.n; t.next = b.n; t.eta = b.t;
   const f = Math.max(0, Math.min(HOLD_MAX, (now - dep) / Math.max(60000, b.t - dep)));
   return a.i + (b.i - a.i) * f;
 }
-function prepTrains(d){ const now = Date.now(); d.trains.forEach(t => { prepTrain(t, now); const p = livePos(t, now); if (typeof p === 'number') t.pos = p; }); }
+function prepTrains(d, prev){
+  const now = Date.now(), old = new Map(); ((prev && prev.trains) || []).forEach(o => { if (typeof o.pos === 'number') old.set(o.line + '|' + o.num, o.pos); });
+  d.trains.forEach(t => { prepTrain(t, now); const p = livePos(t, now), o = old.get(t.line + '|' + t.num); t.pos = (typeof o === 'number' && typeof p === 'number') ? o : p; });
+}
 let ptrDown = false;   // dito sullo schermo: non ridisegno le frecce (altrimenti si perderebbe il tocco)
 ['pointerdown', 'touchstart', 'mousedown'].forEach(ev => document.addEventListener(ev, () => { ptrDown = true; }, true));
 ['pointerup', 'pointercancel', 'touchend', 'touchcancel', 'mouseup'].forEach(ev => document.addEventListener(ev, () => { setTimeout(() => { ptrDown = false; }, 400); }, true));
@@ -1686,15 +1715,22 @@ function paintHomeTrains(){
 function animTrains(){   // ogni secondo: sposta le frecce secondo gli orari
   const T = trainData && trainData.trains; if (!T || !T.length || ptrDown || document.hidden) return;
   const now = Date.now(); let ch = false;
-  T.forEach(t => { const p = livePos(t, now); if (typeof p === 'number' && Math.abs(p - t.pos) > 0.0005){ t.pos = p; ch = true; } });
+  T.forEach(t => {
+    const g = livePos(t, now); if (typeof g !== 'number') return;
+    if (typeof t.pos !== 'number'){ t.pos = g; ch = true; return; }
+    const df = g - t.pos; if (Math.abs(df) <= 0.0005) return;
+    t.pos = Math.abs(df) < 0.02 ? g : t.pos + df * 0.3; ch = true;   // piccoli scarti subito, grandi correzioni a piccoli passi (niente salti)
+  });
   if (!ch) return;
-  const fs = $('#fs');
-  if (fs){ const m = fs.querySelector('.fs-map'); if (m) m.innerHTML = fsLine ? fsZoomSvg(fsLine) : fsSvg(); }
-  else if (document.querySelector('#trains')) paintHomeTrains();
-  else drawLineTrains();
+  try{
+    const fs = $('#fs');
+    if (fs){ const m = fs.querySelector('.fs-map'); if (m) m.innerHTML = fsLine ? fsZoomSvg(fsLine) : fsSvg(); }
+    else if (document.querySelector('#trains')) paintHomeTrains();
+    else drawLineTrains();
+  }catch(e){}
 }
 const trainArrow = (t, i) => {
-  const L = lineById(t.line), p = pointOn(t.line, t.pos); if (!L || !p) return '';
+  const L = lineById(t.line), p = isFinite(t.pos) ? pointOn(t.line, t.pos) : null; if (!L || !p) return '';
   const a = p.ang + (t.dir < 0 ? 180 : 0), late = t.delay >= 5;
   const ov = L.st && L.st.some((n, k) => { const q = pointOn(t.line, k); return q && Math.hypot(q.x - p.x, q.y - p.y) < 8; });   // sopra una stazione: freccia piu' trasparente
   return `<g class="trn${t.stopped ? ' stop' : ''}${ov ? ' ov' : ''}" data-train="${i}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${a.toFixed(0)}) scale(1.2)" role="button" aria-label="Treno ${escA(t.label)}">
@@ -1708,8 +1744,8 @@ const hhmm = ms => new Date(ms).toLocaleTimeString('it-IT', { hour: '2-digit', m
 const dzTxt = (z, html) => { const a = esc(prettyStn(z.a)), b = esc(prettyStn(z.b)); return z.a === z.b ? 'ritardo +' + z.m + ' min nella sosta a ' + (html ? '<b>' + a + '</b>' : a) : 'ritardo +' + z.m + ' min tra ' + (html ? '<b>' + a + '</b> e <b>' + b + '</b>' : a + '–' + b); };
 const endTxt = (t, dest, short) => !t.destAt ? '' : (t.destAt > Date.now() - 60000 ? (short ? 'arrivo <b>' + hhmm(t.destAt) + '</b>' : 'arrivo a ' + esc(dest) + ' <b>' + hhmm(t.destAt) + '</b>') : 'arrivato a ' + esc(dest) + ' alle ' + hhmm(t.destAt));
 const prettyStn = n => String(n || '').toLowerCase().replace(/(^|[\s\-'])([a-zà-ú])/g, (m, a, b) => a + b.toUpperCase());
-const platTxt = x => x.stopped ? (x.plat ? ` · <b>binario ${esc(x.plat)}</b>${x.platReal ? '' : ' (previsto)'}` : '')
-  : (x.platNext ? ` · binario ${esc(x.platNext)}${x.platNextReal ? '' : ' previsto'}` : '');
+const platTxt = x => x.stopped ? (x.plat ? ` · <b>binario ${esc(x.plat)}</b>` : '')
+  : (x.platNext ? ` · binario ${esc(x.platNext)}` : '');
 /* ---------- scheda del treno: tutte le fermate con gli orari (tocco su freccia o riga, in verticale e in orizzontale) ---------- */
 const LINE_LIGHT = { chiusi: '#D2622F', empoli: '#1F7FC0', grosseto: '#A87A00', antico: '#7A5AD0' };   // colori delle linee piu' scuri per il tema chiaro
 let tsNum = null, tsData = null, tsGone = false, tsAt = 0, tsDragOn = false;
@@ -1732,17 +1768,19 @@ function tsParts(x){
   let dzSeg = -1;   // tratta in cui si e' formato il ritardo (in rosso sulla linea)
   if (x.dz && x.dz.m >= 2 && x.dz.a !== x.dz.b) for (let i = 0; i < n - 1; i++) if (normText(S[i].n) === normText(x.dz.a) && normText(S[i + 1].n) === normText(x.dz.b)) dzSeg = i;
   const seg = k => k === dzSeg ? 'var(--ts-rd)' : (k < cur ? lc : 'var(--ts-rail)');
+  const ci = cur >= 0 ? stIndex(lineById(x.line), S[cur].n) : -1;
+  const still = cur >= 0 && !tsGone && !!x.stopped && (ci < 0 || Math.abs((x.pos || 0) - ci) < 0.01);   // arrivato e fermo in stazione: niente freccetta tra le stazioni, il pallino e' cerchiato
   let rows = '';
   S.forEach((s, i) => {
-    const ut = i === 0 ? 'transparent' : seg(i - 1), lt = i === n - 1 ? 'transparent' : (i === cur ? lc : seg(i));
-    const cls = i <= cur ? 'd' : (i === cur + 1 ? 'n' : (i === n - 1 ? 'e' : ''));
+    const ut = i === 0 ? 'transparent' : seg(i - 1), lt = i === n - 1 ? 'transparent' : (i === cur && !still ? lc : seg(i));
+    const cls = (i <= cur ? 'd' : (i === cur + 1 ? 'n' : (i === n - 1 ? 'e' : ''))) + (still && i === cur ? ' at' : '');
     const diff = Math.abs((s.t || 0) - (s.p || 0)) >= 60000;
-    const tm = s.s ? '<small>soppressa</small>' : s.r ? '<b>' + hhmm(s.t) + '</b>' + (diff ? '<small>' + hhmm(s.p) + '</small>' : '') : (diff ? '<s>' + hhmm(s.p) + '</s>' : '') + '<em>' + hhmm(s.t) + '</em>';
+    const tm = s.s ? '<small>soppressa</small>' : i <= cur ? '<b>' + hhmm(s.t) + '</b>' + (diff ? '<small>' + hhmm(s.p) + '</small>' : '') : (diff ? '<s>' + hhmm(s.p) + '</s>' : '') + '<em>' + hhmm(s.t) + '</em>';
     rows += `<div class="r ${cls}${s.s ? ' sx' : ''}" style="--ut:${ut};--lt:${lt};--c:${s.s ? 'var(--ts-rail)' : 'var(--ts-' + stat(s.d || 0) + ')'}"><div class="tm">${tm}</div><div class="rl"><i></i></div><div class="nm">${esc(prettyStn(s.n))}</div><div class="bn">${s.b ? 'bin. ' + esc(s.b) : ''}</div></div>`;
-    if (i === cur && cur < n - 1){
-      const nx = S[cur + 1], ci = stIndex(lineById(x.line), s.n), still = x.stopped && (ci < 0 || Math.abs((x.pos || 0) - ci) < 0.01);   // fermo solo se la freccia e' ancora sulla stazione
+    if (i === cur && cur < n - 1 && !still){   // freccetta solo quando il treno e' nella tratta
+      const nx = S[cur + 1];
       const mins = Math.max(0, Math.round(((nx.t || now) - now) / 60000));
-      rows += `<div class="r mv" style="--ut:${lc};--lt:var(--ts-rail)"><div class="tm"></div><div class="rl"><b class="ar"></b></div><div class="nm mt">${still && !tsGone ? 'ferma a ' + esc(prettyStn(s.n)) : 'tra ' + mins + ' min a ' + esc(prettyStn(nx.n))}</div><div class="bn"></div></div>`;
+      rows += `<div class="r mv" style="--ut:${lc};--lt:var(--ts-rail)"><div class="tm"></div><div class="rl"><b class="ar"></b></div><div class="nm mt">${'tra ' + mins + ' min a ' + esc(prettyStn(nx.n))}</div><div class="bn"></div></div>`;
     }
   });
   const dl = x.delay || 0, cc = stat(dl), first = S[0], last = S[n - 1], nxt = S[Math.min(cur + 1, n - 1)];
@@ -1770,7 +1808,7 @@ function renderTrainSheet(first){
   el.dataset.k = key;
   const keep = body.scrollTop;
   head.innerHTML = P.head; body.innerHTML = P.body;
-  if (first){ const mv = body.querySelector('.mv'); if (mv) mv.scrollIntoView({ block: 'center' }); } else body.scrollTop = keep;
+  if (first){ const mv = body.querySelector('.mv') || body.querySelector('.at'); if (mv) mv.scrollIntoView({ block: 'center' }); } else body.scrollTop = keep;
 }
 /* trascinamento per chiudere: in verticale verso il basso, in orizzontale (pannello a destra) verso destra */
 function tsBindDrag(el){
@@ -1843,8 +1881,10 @@ function drawLineTrains(){
 }
 /* ---------- vista treni a schermo intero (orizzontale) ---------- */
 const FS_X = 2, FS_Y = 1.35, FS_CY = 100;       // trasformazione dallo schema della Home (358x176) a quello della vista (720x200)
+const EMP_K = 1.2;                                  // Siena - Empoli allungata del 20% nello schema generale (stazioni piu' distanziate)
+const empX = x => 179 * FS_X - (179 * FS_X - x) * EMP_K;   // allunga verso Empoli, a partire da Siena (che resta ferma)
 const fsPoint = (line, pos) => { const p = pointOn(line, pos), r = p.ang * Math.PI / 180;
-  return { x: p.x * FS_X, y: FS_CY + (p.y - 88) * FS_Y, ang: Math.atan2(Math.sin(r) * FS_Y, Math.cos(r) * FS_X) * 180 / Math.PI }; };
+  return { x: line === 'empoli' ? empX(p.x * FS_X) : p.x * FS_X, y: FS_CY + (p.y - 88) * FS_Y, ang: Math.atan2(Math.sin(r) * FS_Y, Math.cos(r) * FS_X) * 180 / Math.PI }; };
 const DBL = { empoli: [3, 6] };   // tratta a doppio binario (indici delle stazioni): Poggibonsi - Granaiolo
 const DBL_OFF = 8;               // distanza dal centro dei due binari
 const DBL_SW = 11;               // lunghezza (orizzontale) degli scambi che aprono/chiudono il doppio binario
@@ -1879,13 +1919,55 @@ function fsTrainsSvg(items, sc, dblOff){
       <text x="${m.x.toFixed(1)}" y="${(m.cy + 3.4).toFixed(1)}" text-anchor="middle" font-size="9.5" class="trl">${txt}</text></g>`; }).join('');
   return h;
 }
+/* ---------- monitor arrivi/partenze della stazione (dai dati dei treni gia' scaricati) ---------- */
+let stnBoard = null, stnAt = 0;   // { line, idx, mode: 'arr' | 'dep' }
+const stopIs = (stopName, target) => { const v = normText(stopName), k = normText(target); return k === 'siena' ? v === 'siena' : (v === k || v.indexOf(k) === 0); };
+function boardRows(name, mode){
+  const now = Date.now(), out = [];
+  ((trainData && trainData.trains) || []).forEach(t => {
+    const S = t.stops; if (!S || S.length < 2) return;
+    const k = S.findIndex(x => stopIs(x.n, name)); if (k < 0) return;
+    if ((mode === 'arr' && k === 0) || (mode === 'dep' && k === S.length - 1)) return;
+    const s = S[k], tm = s.t || s.p || 0; if (!tm || tm < now - 5 * 60000 || tm > now + 4 * 3600000) return;
+    let cur = -1; S.forEach((x, i) => { if (x.r && (x.t || 0) <= now + 90000) cur = i; });
+    const mins = (tm - now) / 60000, here = cur === k && t.stopped;
+    let st = '';
+    if (s.s) st = 'SOPPRESSA';
+    else if (mode === 'arr') st = cur >= k ? (here ? 'IN STAZIONE' : 'ARRIVATO') : (mins <= 3 ? 'IN ARRIVO' : '');
+    else st = cur > k ? 'PARTITO' : (cur === k ? (here ? 'IN STAZIONE' : 'PARTITO') : (mins <= 3 ? 'IN PARTENZA' : ''));
+    out.push({ t, s, tm, st, who: prettyStn(mode === 'arr' ? S[0].n : S[S.length - 1].n) });
+  });
+  return out.sort((a, b) => a.tm - b.tm);
+}
+function renderStnBoard(){
+  const fs = $('#fs'); if (!fs) { stnBoard = null; return; }
+  let el = $('#stb');
+  if (!stnBoard){ if (el) el.remove(); return; }
+  const L = lineById(stnBoard.line), name = L.st[stnBoard.idx], mode = stnBoard.mode, rows = boardRows(name, mode);
+  if (!el){ el = document.createElement('div'); el.id = 'stb'; el.setAttribute('role', 'dialog'); fs.appendChild(el); }
+  const hd = fs.querySelector('.fs-h'); el.style.top = (hd ? hd.offsetTop + hd.offsetHeight : 0) + 'px';
+  const keep = (el.querySelector('.stb-t') || {}).scrollTop || 0;
+  const body = rows.length ? rows.map(r => {
+    const d = Math.round(r.s.d || 0), diff = Math.abs((r.s.t || 0) - (r.s.p || 0)) >= 60000;
+    return `<div class="stb-r${r.s.s ? ' sx' : ''}"><div class="tm">${hhmm(r.tm)}${diff && !r.s.s ? '<s>' + hhmm(r.s.p) + '</s>' : ''}</div>
+      <div><b>${esc(r.who)}</b><small>${esc(r.t.label)}</small>${r.st ? '<span class="st">' + r.st + '</span>' : ''}</div>
+      <div class="dl${d >= 5 ? ' late' : ''}">${d >= 1 ? '+' + d + '′' : ''}</div><div class="bn">${esc(r.s.b || '')}</div></div>`; }).join('')
+    : `<div class="stb-n">Nessun treno ${mode === 'arr' ? 'in arrivo' : 'in partenza'} nei dati attuali.</div>`;
+  el.innerHTML = `<div class="stb-h"><b>${esc(name.toUpperCase())}</b><div class="stb-tabs"><button data-stb-mode="arr" class="${mode === 'arr' ? 'sel' : ''}">Arrivi</button><button data-stb-mode="dep" class="${mode === 'dep' ? 'sel' : ''}">Partenze</button></div><button class="stb-x" data-stb-close aria-label="Chiudi">×</button></div>
+    <div class="stb-t"><div class="stb-r hd"><span>Orario</span><span>${mode === 'arr' ? 'Provenienza' : 'Destinazione'}</span><span style="text-align:right">Rit.</span><span style="text-align:center">Bin.</span></div>${body}</div>
+    <div class="stb-f">Dati ViaggiaTreno${trainData ? ' alle ' + hhmm(trainData.t) : ''} · solo treni in circolazione o in partenza a breve, non l'orario completo</div>`;
+  el.querySelector('.stb-t').scrollTop = keep; stnAt = Date.now();
+}
+const lblHit = (tx, id, i) => tx.replace('<text ', `<text data-fsstn="${id}:${i}" fill="transparent" stroke="transparent" stroke-width="8" `).replace(/ style="[^"]*"/, ' style="pointer-events:all;cursor:pointer"');   // copia invisibile del nome stazione, sopra la linea: il tocco sul nome apre il monitor
+const stnHits = (pts, r) => pts.map(q => `<circle data-fsstn="${q.id}:${q.i}" cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="${r}" fill="transparent" style="pointer-events:all;cursor:pointer"/>`).join('');
 function fsSvg(){
   const tp = (x, y) => (x * FS_X).toFixed(1) + ' ' + (FS_CY + (y - 88) * FS_Y).toFixed(1);
   const pl = (id, pts) => `<path d="M${pts.map(q => tp(q[0], q[1])).join(' L')}" stroke="${lineById(id).color}" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
   const eC = lineById('empoli').color, x3 = fsPoint('empoli', 3).x, x6 = fsPoint('empoli', 6).x, yy = FS_CY, sw = DBL_SW;   // x3 > x6 (Empoli e' a sinistra)
-  const eLine = `<path d="M${(179 * FS_X).toFixed(1)} ${yy} L${x3.toFixed(1)} ${yy} M${x6.toFixed(1)} ${yy} L${(24 * FS_X).toFixed(1)} ${yy}" stroke="${eC}" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`
+  const eLine = `<path d="M${(179 * FS_X).toFixed(1)} ${yy} L${x3.toFixed(1)} ${yy} M${x6.toFixed(1)} ${yy} L${empX(24 * FS_X).toFixed(1)} ${yy}" stroke="${eC}" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`
     + [-1, 1].map(k => `<path d="M${x3.toFixed(1)} ${yy} L${(x3 - sw).toFixed(1)} ${yy + k * DBL_OFF} L${(x6 + sw).toFixed(1)} ${yy + k * DBL_OFF} L${x6.toFixed(1)} ${yy}" stroke="${eC}" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
   let h = pl('antico', [[251, 52], [251, 74], [294.4, 124]]) + eLine + pl('chiusi', MAP_PATH.chiusi) + pl('grosseto', MAP_PATH.grosseto);
+  let lbl = '';
   Object.keys(MAP_PATH).forEach(id => {
     const L = lineById(id), side = id === 'empoli' ? { rot: -42, anc: 'start', dy: -9 } : id === 'chiusi' ? { rot: -42, anc: 'start', dy: -9 } : { rot: 42, anc: 'start', dy: 13 };
     L.st.forEach((n, i) => {
@@ -1895,25 +1977,29 @@ function fsSvg(){
       if (inDbl && i > DBL.empoli[0] && i < DBL.empoli[1]) h += `<rect x="${(p.x - 4.2).toFixed(1)}" y="${(p.y - DBL_OFF - 5.5).toFixed(1)}" width="8.4" height="${2 * DBL_OFF + 11}" rx="4.2" style="fill:var(--bg-2);stroke:var(--text)" stroke-width="2"/>`;   // stazione che attraversa i due binari
       else h += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${big ? 5.2 : 4}" style="fill:var(--bg-2);stroke:var(--text)" stroke-width="${big ? 2.4 : 2}"/>`;
       const dy = id === 'empoli' && i >= 3 && i <= 6 ? side.dy - 9 : side.dy;
-      h += `<text transform="translate(${(p.x + (side.anc === 'start' ? 2 : -2)).toFixed(1)} ${(p.y + dy).toFixed(1)}) rotate(${side.rot})" text-anchor="${side.anc}" font-size="9.5" style="fill:var(--muted);font-weight:600">${esc(fsShort(n))}</text>`;
+      const lt = `<text transform="translate(${(p.x + (side.anc === 'start' ? 2 : -2)).toFixed(1)} ${(p.y + dy).toFixed(1)}) rotate(${side.rot})" text-anchor="${side.anc}" font-size="9.5" style="fill:var(--muted);font-weight:600">${esc(fsShort(n))}</text>`;
+      h += lt; lbl += lblHit(lt, id, i);
     });
   });
   h += `<rect x="${179 * FS_X - 30}" y="${FS_CY - 15}" width="60" height="30" rx="15" style="fill:var(--text);stroke:var(--bg-2)" stroke-width="5"/><text x="${179 * FS_X}" y="${FS_CY + 5}" text-anchor="middle" font-size="14" style="font-family:'Nunito','Manrope',sans-serif;font-weight:800;fill:var(--bg)">Siena</text>`;
   h += ['chiusi', 'grosseto'].map(id => `<path d="M${MAP_PATH[id].map(q => tp(q[0], q[1])).join(' L')}" data-fsline="${id}" stroke="transparent" stroke-width="26" fill="none" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:stroke"/>`).join('')
-    + `<path d="M${(179 * FS_X).toFixed(1)} ${FS_CY} L${(24 * FS_X).toFixed(1)} ${FS_CY}" data-fsline="empoli" stroke="transparent" stroke-width="26" fill="none" style="pointer-events:stroke"/>`;   // tocca una linea per ingrandirla
+    + `<path d="M${(179 * FS_X).toFixed(1)} ${FS_CY} L${empX(24 * FS_X).toFixed(1)} ${FS_CY}" data-fsline="empoli" stroke="transparent" stroke-width="26" fill="none" style="pointer-events:stroke"/>`;   // tocca una linea per ingrandirla
+  h += stnHits([{ id: 'chiusi', i: 0, x: 179 * FS_X, y: FS_CY }].concat(...Object.keys(MAP_PATH).map(id => lineById(id).st.map((n, i) => { if (i === 0) return null; const q = fsPoint(id, i); return { id, i, x: q.x, y: q.y }; }).filter(Boolean))), 11);
+  h += lbl;
   const T = (trainData && trainData.trains) || [];
   // frecce: al centro della linea colorata; sul doppio binario sui due binari (verso Empoli in basso, verso Siena in alto);
   // si spostano solo se due frecce si sovrappongono
-  const items = T.map((t, i) => { const p = fsPoint(t.line, t.pos), r = p.ang * Math.PI / 180;
+  const items = T.map((t, i) => { if (!MAP_PATH[t.line] || !isFinite(t.pos)) return null; const p = fsPoint(t.line, t.pos), r = p.ang * Math.PI / 180;
     let nx = -Math.sin(r), ny = Math.cos(r); if (ny < 0){ nx = -nx; ny = -ny; }          // normale che punta verso il basso
     let k = 0; const D = DBL[t.line];
     if (D){ const xa = fsPoint(t.line, D[0]).x, xb = fsPoint(t.line, D[1]).x; k = Math.max(0, Math.min(1, Math.min(xa - p.x, p.x - xb) / DBL_SW)); }   // 0 fuori, 1 sui binari, rampa sugli scambi (come il disegno)
     const off = (t.dir > 0 ? 1 : -1) * DBL_OFF * k;
     const L = lineById(t.line), tx = p.x + nx * off, ty = p.y + ny * off;
     const ov = !!L.st && L.st.some((n, j) => { const q = fsPoint(t.line, j), tall = t.line === 'empoli' && j > DBL.empoli[0] && j < DBL.empoli[1]; return Math.abs(tx - q.x) < 9 && Math.abs(ty - q.y) < (tall ? DBL_OFF + 8 : 10); });   // sopra una stazione
-    return { t, i, nx, ny, x: tx, y: ty, a: p.ang + (t.dir < 0 ? 180 : 0), k, up: LBL_BELOW.has(t.line), ov }; });
+    return { t, i, nx, ny, x: tx, y: ty, a: p.ang + (t.dir < 0 ? 180 : 0), k, up: LBL_BELOW.has(t.line), ov }; }).filter(Boolean);
   h += fsTrainsSvg(items, 1.35, DBL_OFF);
-  return `<svg viewBox="0 -24 770 239" role="group" aria-label="Schema a schermo intero con i treni">${h}</svg>`;
+  const ex = Math.ceil(empX(24 * FS_X) < 48 ? 48 - empX(24 * FS_X) : 0);   // spazio in piu' a sinistra, cosi' lo schema resta centrato e intero
+  return `<svg viewBox="${-ex} -24 ${770 + ex} 239" role="group" aria-label="Schema a schermo intero con i treni">${h}</svg>`;
 }
 /* ---------- zoom su una linea (vista orizzontale): la linea a tutta larghezza, stazioni distribuite, solo i suoi treni ---------- */
 let fsLine = null;   // linea ingrandita (null = schema generale)
@@ -1929,18 +2015,21 @@ function fsZoomSvg(id){
     h += stroke(`M${ZX0} ${y0} L${xa.toFixed(1)} ${y0} M${xb.toFixed(1)} ${y0} L${ZX1} ${y0}`, 9);
     h += [-1, 1].map(k => stroke(`M${xa.toFixed(1)} ${y0} L${(xa + ZSW).toFixed(1)} ${y0 + k * ZDBL} L${(xb - ZSW).toFixed(1)} ${y0 + k * ZDBL} L${xb.toFixed(1)} ${y0}`, 6)).join('');
   } else h += stroke(`M${ZX0} ${y0} L${ZX1} ${y0}`, 9);
+  let lbl = '';
   L.st.forEach((nm, i) => {
     if (i === 0) return;
     const x = X(i), big = i === n - 1, inDbl = D && i > D[0] && i < D[1], inD2 = D && i >= D[0] && i <= D[1];
     h += inDbl ? `<rect x="${(x - 5).toFixed(1)}" y="${y0 - ZDBL - 6}" width="10" height="${2 * ZDBL + 12}" rx="5" style="fill:var(--bg-2);stroke:var(--text)" stroke-width="2"/>`
                : `<circle cx="${x.toFixed(1)}" cy="${y0}" r="${big ? 6.4 : 5}" style="fill:var(--bg-2);stroke:var(--text)" stroke-width="${big ? 2.6 : 2.2}"/>`;
-    h += `<text transform="translate(${(x + 2).toFixed(1)} ${y0 - 12 - (inD2 ? ZDBL : 0)}) rotate(-38)" text-anchor="start" font-size="11" style="fill:${big ? 'var(--text)' : 'var(--muted)'};font-weight:${big ? 700 : 600}">${esc(nm)}</text>`;
+    const lt = `<text transform="translate(${(x + 2).toFixed(1)} ${y0 - 12 - (inD2 ? ZDBL : 0)}) rotate(-38)" text-anchor="start" font-size="11" style="fill:${big ? 'var(--text)' : 'var(--muted)'};font-weight:${big ? 700 : 600}">${esc(nm)}</text>`;
+    h += lt; lbl += lblHit(lt, id, i);
   });
   const xS = X(0);
   h += `<rect x="${xS - 30}" y="${y0 - 15}" width="60" height="30" rx="15" style="fill:var(--text);stroke:var(--bg-2)" stroke-width="5"/><text x="${xS}" y="${y0 + 5}" text-anchor="middle" font-size="14" style="font-family:'Nunito','Manrope',sans-serif;font-weight:800;fill:var(--bg)">Siena</text>`;
+  h += stnHits(L.st.map((nm, i) => ({ id, i, x: X(i), y: y0 })), 12) + lbl;
   const T = (trainData && trainData.trains) || [], items = [];
   T.forEach((t, i) => {
-    if (t.line !== id) return;
+    if (t.line !== id || !isFinite(t.pos)) return;
     const x = X(t.pos); let k = 0;
     if (D) k = Math.max(0, Math.min(1, Math.min(x - xa, xb - x) / ZSW));   // 0 fuori, 1 sui binari, rampa sugli scambi
     const ov = L.st.some((nm, j) => Math.abs(x - X(j)) < 10);   // sopra una stazione
@@ -1958,7 +2047,7 @@ function drawFs(){
     return `<div class="fr" data-train="${i}" style="--c:${L.color}"><b>${esc(t.label)}</b><span class="fl"><i></i>${esc(L.name)}</span>
       <span class="fd"><b>verso ${esc(dest)}</b><small>${t.dir > 0 ? 'si allontana da Siena' : 'si avvicina a Siena'}${t.destAt ? ' · ' + endTxt(t, dest, true) : ''}</small></span>
       <span>${tr}${t.dz && t.dz.m >= 2 ? '<small class="dzs">' + dzTxt(t.dz) + '</small>' : ''}${t.mot ? '<small class="dzs">' + esc(t.mot) + '</small>' : ''}</span>
-      <span class="fp">${t.stopped ? (t.plat ? 'bin. ' + esc(t.plat) : '') : (t.platNext ? 'bin. ' + esc(t.platNext) + (t.platNextReal ? '' : '?') : '')}</span>
+      <span class="fp">${t.stopped ? (t.plat ? 'bin. ' + esc(t.plat) : '') : (t.platNext ? 'bin. ' + esc(t.platNext) : '')}</span>
       <span class="dl${t.delay >= 5 ? ' late' : ''}">${delTxt(t.delay)}</span></div>`; }).join('');
   el.querySelector('.fs-map').innerHTML = fsLine ? fsZoomSvg(fsLine) : fsSvg();
   el.querySelector('.fs-sum').innerHTML = (rows ? `<div class="fr fh"><span>Treno</span><span>Linea</span><span>Direzione</span><span>Tratta</span><span>Binario</span><span>Ritardo</span></div>` + rows
@@ -1967,7 +2056,7 @@ function drawFs(){
   const shown = fsLine ? T.filter(t => t.line === fsLine).length : T.length;
   el.querySelector('.fs-n').textContent = trainData ? (fsLine ? shown + ' di ' + T.length : String(T.length)) : '';
   el.querySelectorAll('[data-fsl]').forEach(b => { const v = b.dataset.fsl || null; b.classList.toggle('sel', v === fsLine); b.setAttribute('aria-pressed', v === fsLine); const em = b.querySelector('em'); if (em) em.textContent = trainData ? String(v ? T.filter(t => t.line === v).length : T.length) : ''; });
-  fsCountdown();
+  fsCountdown(); fsClock(); renderStnBoard();
 }
 function statusBarH(){   // altezza della barra di stato di Android: dal sistema (safe area) o, se non la comunica in orizzontale, un valore di riserva
   let v = 0;
@@ -1989,7 +2078,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 function openFs(){
   if ($('#fs')) return;
   const el = document.createElement('div'); el.id = 'fs';
-  el.innerHTML = `<div class="fs-h"><b>Treni in circolazione<span class="fs-n"></span></b><span class="fs-when"></span><span class="fs-cd"></span><button data-trains-refresh>Aggiorna</button><button class="fs-rot" data-fs-close aria-label="Torna in verticale">${ic('rotate')}</button><button class="fs-x" data-fs-close aria-label="Chiudi">×</button></div>
+  el.innerHTML = `<div class="fs-h"><b>Treni in circolazione<span class="fs-n"></span></b><span class="fs-clk"></span><span class="fs-when"></span><span class="fs-cd"></span><button data-trains-refresh>Aggiorna</button><button class="fs-rot" data-fs-close aria-label="Torna in verticale">${ic('rotate')}</button><button class="fs-x" data-fs-close aria-label="Chiudi">×</button></div>
     <div class="fs-body"><div class="fs-lines" role="group" aria-label="Linea da ingrandire"><button type="button" data-fsl="" aria-pressed="true">Tutte<em></em></button><button type="button" data-fsl="chiusi" style="--c:${lineById('chiusi').color}"><i></i>Chiusi<em></em></button><button type="button" data-fsl="empoli" style="--c:${lineById('empoli').color}"><i></i>Empoli<em></em></button><button type="button" data-fsl="grosseto" style="--c:${lineById('grosseto').color}"><i></i>Grosseto<em></em></button></div><div class="fs-map"></div><div class="fs-tick" hidden>${ic('info','sm')}<div class="fs-tick-vp"><div class="fs-tick-tx"></div></div></div><div class="fs-sum"></div><div class="none fs-note">Dati presi da «ViaggiaTreno» · posizione stimata dagli orari, non GPS ·</div></div>`;
   document.body.appendChild(el); fsLayout(); window.addEventListener('resize', fsLayout);
   fsLine = null; drawFs(); drawAvvisi(); loadAvvisi(false); startTrains(); haptic(10); wakeOn();
@@ -2005,7 +2094,7 @@ function fsOrient(){
 const fsOrientSoon = () => { clearTimeout(fsOrTimer); fsOrTimer = setTimeout(fsOrient, 150); };
 window.addEventListener('resize', fsOrientSoon); window.addEventListener('orientationchange', fsOrientSoon);
 try { if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', fsOrientSoon); } catch(e){}
-function closeFs(){ wakeOff(); const el = $('#fs'); if (el) el.remove(); const c = $('#tcard'); if (c && !document.body.contains(c.parentNode)) c.remove(); window.removeEventListener('resize', fsLayout); }
+function closeFs(){ stnBoard = null; wakeOff(); const el = $('#fs'); if (el) el.remove(); const c = $('#tcard'); if (c && !document.body.contains(c.parentNode)) c.remove(); window.removeEventListener('resize', fsLayout); }
 function drawTrains(){
   drawFs(); renderSheetTrains(); refreshCardTrains(); refreshTrainSheet();
   if (!document.querySelector('#trains')){ drawLineTrains(); return; }
@@ -2038,7 +2127,7 @@ async function loadTrains(force){
     const prevT = trainData && trainData.t;
     if (prevT && d.t > prevT){ const dt = d.t - prevT; if (dt >= 30000 && dt <= 600000 && (dt < trainPeriod || trainMiss >= 4)) trainPeriod = dt; trainMiss = 0; }   // dati nuovi: imparo il ritmo del server
     else if (prevT && d.t === prevT) trainMiss++;   // il server non ha ancora dati nuovi
-    d.got = Date.now(); trainData = d; trainErr = ''; prepTrains(d);
+    const pv = trainData; d.got = Date.now(); trainData = d; trainErr = ''; prepTrains(d, pv);
   }catch(e){ trainMiss++; trainErr = 'Treni non disponibili al momento' + (e && e.message ? ' (' + e.message + ')' : '') + '.'; }
   trainBusy = false; drawTrains();
 }
@@ -2063,6 +2152,11 @@ function drawAvvisi(){
   box.classList.toggle('warn', avvisi.some(a => !a.reg));
   box.hidden = false;
 }
+function fsClock(){   // data e ora correnti al centro della testata della vista orizzontale
+  const el = document.querySelector('#fs .fs-clk'); if (!el) return;
+  const d = new Date(), v = d.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }) + ' · ' + hhmm(d.getTime());
+  if (el.textContent !== v) el.textContent = v;
+}
 function fsCountdown(){   // «prossimo agg. m:ss» nella testata della vista orizzontale
   const el = document.querySelector('#fs .fs-cd'); if (!el) return;
   if (trainBusy){ el.textContent = 'aggiornamento…'; return; }
@@ -2074,7 +2168,8 @@ function fsCountdown(){   // «prossimo agg. m:ss» nella testata della vista or
 function trainTick(){   // ogni secondo: aggiorna il conto alla rovescia e, scaduto il tempo, ricarica i treni
   const vis = document.querySelector('#fs') || document.querySelector('#trains') || document.querySelector('.segs');
   if (!vis){ clearInterval(trainTimer); return; }
-  fsCountdown(); animTrains();
+  fsCountdown(); fsClock(); animTrains();
+  if (stnBoard && Date.now() - stnAt >= 15000) renderStnBoard();
   if (tsNum && document.getElementById('ts') && Date.now() - tsAt >= 20000) renderTrainSheet(false);   // aggiorna i minuti alla prossima fermata
   if (document.querySelector('#fs') && !document.hidden && Date.now() - avvisiAt >= 300000) loadAvvisi(false);
   const now = Date.now(), due = trainData && trainData.t ? trainData.t + trainPeriod + 2500 : trainTry + TRAIN_EVERY;
@@ -2191,6 +2286,10 @@ document.addEventListener('click', e => {
   if (t.closest('[data-note-share-legacy]')){ shareLegacy(current ? [favOf(current)].filter(Boolean) : []); return; }
   if (t.closest('[data-trains-refresh]')){ haptic(8); loadTrains(true); return; }
   if (t.closest('[data-fs-open]')){ haptic(8); openFs(); return; }
+  const sh = t.closest('[data-fsstn]');
+  if (sh){ const [lid, ix] = sh.dataset.fsstn.split(':'), i = +ix; stnBoard = (stnBoard && stnBoard.line === lid && stnBoard.idx === i) ? null : { line: lid, idx: i, mode: stnBoard ? stnBoard.mode : 'arr' }; haptic(8); renderStnBoard(); return; }   // tocca una stazione: monitor arrivi/partenze (di nuovo per chiuderlo)
+  const sm = t.closest('[data-stb-mode]'); if (sm){ if (stnBoard){ stnBoard.mode = sm.dataset.stbMode; haptic(6); renderStnBoard(); } return; }
+  if (t.closest('[data-stb-close]')){ stnBoard = null; renderStnBoard(); return; }
   const fl = t.closest('[data-fsl],[data-fsline]');
   if (fl){ const v = fl.dataset.fsl !== undefined ? (fl.dataset.fsl || null) : fl.dataset.fsline; fsLine = (v && fsLine === v) ? null : v; haptic(8); drawFs(); return; }   // scegli la linea (tocca di nuovo per tornare a tutte)
   if (t.closest('[data-fs-close]')){ closeFs(); return; }
