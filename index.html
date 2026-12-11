@@ -163,6 +163,7 @@
   .linemap .trn path{stroke:var(--bg-2);stroke-width:2.4;stroke-linejoin:round;paint-order:stroke}
   .linemap .trn g,.linemap .trn{filter:drop-shadow(0 0 1.5px rgba(0,0,0,.6))}
   .linemap .trn.stop path{opacity:.75}
+  .linemap .trn.ov path{opacity:.4}
   #fs{position:fixed;left:0;top:0;z-index:70;background:var(--bg);color:var(--text);display:flex;flex-direction:column;overflow:hidden;transform-origin:0 0}
   #fs{box-sizing:border-box}
   #fs.rot{padding-left:env(safe-area-inset-top,0px)}
@@ -192,6 +193,7 @@
   .fs-map .trn{cursor:pointer}
   #fs #tcard{bottom:12px}
   .fs-map .trn.stop path{opacity:.85}
+  .fs-map .trn.ov path{opacity:.4}
   .fs-lines{display:flex;justify-content:center;gap:8px;margin:6px 0 0}
   .fs-lines button{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:99px;background:var(--surf);border:1px solid var(--line);font-size:12.5px;font-weight:700;color:var(--text);transition:background .15s,border-color .15s}
   .fs-lines button i{flex:none;width:9px;height:9px;border-radius:50%;background:var(--c)}
@@ -227,6 +229,7 @@
   .tl svg{width:22px;height:22px;transform:rotate(var(--r));filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
   .tl svg path{fill:var(--c);stroke:var(--bg-2);stroke-width:2.2;stroke-linejoin:round;paint-order:stroke}
   .tl.stop svg{opacity:.8}
+  .tl.ov svg{opacity:.4}
   .tl em{position:absolute;left:36px;top:50%;transform:translateY(-50%);font-style:normal;font-size:11px;font-weight:800;padding:2px 7px;border-radius:99px;background:var(--surf);border:1px solid var(--line);color:var(--text);white-space:nowrap;pointer-events:none;opacity:.95}
   #ts{position:fixed;inset:0;z-index:120;--ts-ok:var(--ok);--ts-wn:var(--warn);--ts-rd:#FF5C7A;--ts-rail:#3A5A8C;--ts-rdt:#FF8CA0;--ts-okt:var(--ok);--ts-wnt:var(--warn)}
   html[data-theme=light] #ts{--ts-ok:#0E9F6E;--ts-wn:#B7791F;--ts-rd:#D6264A;--ts-rail:#C5D2E3;--ts-rdt:#B3203F;--ts-okt:#0A7A55;--ts-wnt:#8A5A00}
@@ -249,7 +252,8 @@
   #ts .rl{position:relative;height:100%;min-height:44px}#ts .rl:before,#ts .rl:after{content:"";position:absolute;left:50%;width:3px;margin-left:-1.5px}
   #ts .rl:before{top:0;height:50%;background:var(--ut)}#ts .rl:after{top:50%;height:50%;background:var(--lt)}
   #ts .rl i{position:absolute;z-index:1;left:50%;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--c);box-shadow:0 0 0 3px var(--surf)}
-  #ts .n .rl i{width:17px;height:17px;margin:-8.5px 0 0 -8.5px;box-shadow:0 0 0 3px var(--surf),0 0 0 5px var(--lc)}
+  #ts .r:not(.d) .rl i{box-sizing:border-box;background:var(--surf);border:2.5px solid var(--ts-rail)}   /* fermata non ancora raggiunta: pallino vuoto (verde/rosso solo quando il treno e' arrivato davvero) */
+  #ts .n .rl i{width:17px;height:17px;margin:-8.5px 0 0 -8.5px;border:3px solid var(--lc);box-shadow:0 0 0 3px var(--surf)}
   #ts .d .nm{color:var(--muted)}#ts .n .nm,#ts .e .nm{font-weight:800}#ts .sx .nm{text-decoration:line-through;color:var(--muted)}
   #ts .nm{min-width:0;padding-left:4px;font-size:15px}#ts .bn{font-size:12px;color:var(--muted);text-align:right}
   #ts .mv,#ts .mv .rl{min-height:38px}#ts .mt{font-size:12.5px;font-weight:700;color:var(--muted)}
@@ -732,7 +736,7 @@
 
 <script>
 const API_URL = "https://script.google.com/macros/s/AKfycbxWMhCq9DlfD1IRCIxbSjiWSLGDf1G-vuB1WzhbcPwiWttKx8CZ93hOXq17r8Eb_n01ng/exec";
-const APP_VERSION = "1.25.10";
+const APP_VERSION = "1.26.0";
 
 /* ---------- utilità ---------- */
 const $ = s => document.querySelector(s);
@@ -1636,10 +1640,64 @@ const stationDots = () => Object.keys(MAP_PATH).map(id => lineById(id).st.map((n
   if (i === 0 || i === A.length - 1 || (id === 'chiusi' && i === 3) || (id === 'grosseto' && i === 4)) return '';   // Siena, capolinea e gli incroci hanno gia' un segno
   const p = pointOn(id, i); return `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="2.3" style="fill:var(--bg-2)" pointer-events="none"/>`;
 }).join('')).join('');
+/* ---------- posizione dei treni ricavata dagli orari delle fermate (animazione continua) ----------
+   Il treno si muove piano piano dalla fermata effettuata all'ultima alla successiva, in base agli orari (previsti/stimati).
+   Non entra nella stazione successiva finche' i dati non dicono che ci e' arrivato davvero: si ferma poco prima. */
+const DWELL = 45000;      // sosta presunta in stazione dopo l'arrivo (ms), se il treno risulta fermo
+const HOLD_MAX = 0.97;    // frazione massima della tratta percorribile prima della conferma d'arrivo
+const dirMem = new Map(); // verso gia' visto per ogni treno: non cambia mai durante la corsa
+function stopsOnLine(t, now){   // fermate sulla linea (indice stazione), senza le soppresse; r = effettuata davvero
+  const L = lineById(t.line), M = []; if (!L || !L.st || !t.stops) return M;
+  t.stops.forEach(s => { if (s.s) return; const i = stIndex(L, s.n); if (i >= 0) M.push({ i, n: s.n, t: s.t || s.p || 0, r: !!s.r && (s.t || 0) <= now + 90000 }); });
+  return M;
+}
+function prepTrain(t, now){
+  const key = t.line + '|' + t.num, M = stopsOnLine(t, now);
+  t.posSrv = t.pos;
+  if (M.length >= 2 && M[M.length - 1].i !== M[0].i){ t.dir = M[M.length - 1].i > M[0].i ? 1 : -1; dirMem.set(key, t.dir); }   // verso dalla sequenza delle fermate
+  else if (dirMem.has(key)) t.dir = dirMem.get(key);
+  else { t.dir = t.dir < 0 ? -1 : 1; dirMem.set(key, t.dir); }
+}
+function livePos(t, now){
+  const srv = typeof t.posSrv === 'number' ? t.posSrv : t.pos, M = stopsOnLine(t, now);
+  if (M.length < 2) return srv;
+  let c = -1; M.forEach((m, k) => { if (m.r) c = k; });
+  if (c < 0) return srv;                                       // nessuna fermata effettuata su questa linea: resto dov'e' per lo script
+  const a = M[c];
+  if (c === M.length - 1){ t.stopped = true; t.last = a.n; return a.i; }   // arrivato a fine corsa
+  const b = M[c + 1], D = (trainData && trainData.t) || 0;
+  let dep = a.t;                                               // partenza dalla fermata
+  if (t.stopped) dep = Math.max(a.t + Math.min(DWELL, (b.t - a.t) / 3), D + 30000);
+  if (now < dep){ t.stopped = true; t.last = a.n; t.next = b.n; t.eta = b.t; return a.i; }   // ancora in stazione
+  t.stopped = false; t.last = a.n; t.next = b.n; t.eta = b.t;
+  const f = Math.max(0, Math.min(HOLD_MAX, (now - dep) / Math.max(60000, b.t - dep)));
+  return a.i + (b.i - a.i) * f;
+}
+function prepTrains(d){ const now = Date.now(); d.trains.forEach(t => { prepTrain(t, now); const p = livePos(t, now); if (typeof p === 'number') t.pos = p; }); }
+let ptrDown = false;   // dito sullo schermo: non ridisegno le frecce (altrimenti si perderebbe il tocco)
+['pointerdown', 'touchstart', 'mousedown'].forEach(ev => document.addEventListener(ev, () => { ptrDown = true; }, true));
+['pointerup', 'pointercancel', 'touchend', 'touchcancel', 'mouseup'].forEach(ev => document.addEventListener(ev, () => { setTimeout(() => { ptrDown = false; }, 400); }, true));
+function paintHomeTrains(){
+  const svg = document.querySelector('.linemap svg'); if (!svg) return;
+  const old = svg.querySelector('#trg'); if (old) old.remove();
+  const T = (trainData && trainData.trains) || [];
+  if (T.length){ const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.id = 'trg'; g.innerHTML = T.map(trainArrow).join(''); svg.appendChild(g); }
+}
+function animTrains(){   // ogni secondo: sposta le frecce secondo gli orari
+  const T = trainData && trainData.trains; if (!T || !T.length || ptrDown || document.hidden) return;
+  const now = Date.now(); let ch = false;
+  T.forEach(t => { const p = livePos(t, now); if (typeof p === 'number' && Math.abs(p - t.pos) > 0.0005){ t.pos = p; ch = true; } });
+  if (!ch) return;
+  const fs = $('#fs');
+  if (fs){ const m = fs.querySelector('.fs-map'); if (m) m.innerHTML = fsLine ? fsZoomSvg(fsLine) : fsSvg(); }
+  else if (document.querySelector('#trains')) paintHomeTrains();
+  else drawLineTrains();
+}
 const trainArrow = (t, i) => {
   const L = lineById(t.line), p = pointOn(t.line, t.pos); if (!L || !p) return '';
   const a = p.ang + (t.dir < 0 ? 180 : 0), late = t.delay >= 5;
-  return `<g class="trn${t.stopped ? ' stop' : ''}" data-train="${i}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${a.toFixed(0)}) scale(1.2)" role="button" aria-label="Treno ${escA(t.label)}">
+  const ov = L.st && L.st.some((n, k) => { const q = pointOn(t.line, k); return q && Math.hypot(q.x - p.x, q.y - p.y) < 8; });   // sopra una stazione: freccia piu' trasparente
+  return `<g class="trn${t.stopped ? ' stop' : ''}${ov ? ' ov' : ''}" data-train="${i}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${a.toFixed(0)}) scale(1.2)" role="button" aria-label="Treno ${escA(t.label)}">
     <circle r="13" fill="transparent"/><path d="M9 0 L-6 -7.5 L-2.5 0 L-6 7.5 Z" style="fill:${late ? '#FF3B5C' : 'var(--text)'}"/></g>`;
 };
 const trainsLoading = () => `<div class="tload" role="status"><i class="spin"></i><span><b>Caricamento dei treni in corso…</b><small>Attendi qualche secondo per avere l'app completa</small></span></div>`;
@@ -1669,7 +1727,7 @@ function refreshTrainSheet(){
 function tsParts(x){
   const L = lineById(x.line) || { name: '', color: '#F28A62' }, light = document.documentElement.getAttribute('data-theme') === 'light';
   const lc = light ? (LINE_LIGHT[x.line] || L.color) : L.color, S = x.stops, n = S.length, now = Date.now();
-  let cur = -1; S.forEach((s, i) => { if (s.r) cur = i; });   // ultima fermata gia' effettuata
+  let cur = -1; S.forEach((s, i) => { if (s.r && (s.t || 0) <= now + 90000) cur = i; });   // ultima fermata davvero effettuata (non quelle solo stimate)
   const stat = d => d <= 5 ? 'ok' : 'rd';   // verde fino a 5 minuti di ritardo, rosso oltre
   let dzSeg = -1;   // tratta in cui si e' formato il ritardo (in rosso sulla linea)
   if (x.dz && x.dz.m >= 2 && x.dz.a !== x.dz.b) for (let i = 0; i < n - 1; i++) if (normText(S[i].n) === normText(x.dz.a) && normText(S[i + 1].n) === normText(x.dz.b)) dzSeg = i;
@@ -1682,8 +1740,9 @@ function tsParts(x){
     const tm = s.s ? '<small>soppressa</small>' : s.r ? '<b>' + hhmm(s.t) + '</b>' + (diff ? '<small>' + hhmm(s.p) + '</small>' : '') : (diff ? '<s>' + hhmm(s.p) + '</s>' : '') + '<em>' + hhmm(s.t) + '</em>';
     rows += `<div class="r ${cls}${s.s ? ' sx' : ''}" style="--ut:${ut};--lt:${lt};--c:${s.s ? 'var(--ts-rail)' : 'var(--ts-' + stat(s.d || 0) + ')'}"><div class="tm">${tm}</div><div class="rl"><i></i></div><div class="nm">${esc(prettyStn(s.n))}</div><div class="bn">${s.b ? 'bin. ' + esc(s.b) : ''}</div></div>`;
     if (i === cur && cur < n - 1){
-      const nx = S[cur + 1], mins = Math.max(0, Math.round(((nx.t || now) - now) / 60000));
-      rows += `<div class="r mv" style="--ut:${lc};--lt:var(--ts-rail)"><div class="tm"></div><div class="rl"><b class="ar"></b></div><div class="nm mt">${x.stopped && !tsGone ? 'ferma a ' + esc(prettyStn(s.n)) : 'tra ' + mins + ' min a ' + esc(prettyStn(nx.n))}</div><div class="bn"></div></div>`;
+      const nx = S[cur + 1], ci = stIndex(lineById(x.line), s.n), still = x.stopped && (ci < 0 || Math.abs((x.pos || 0) - ci) < 0.01);   // fermo solo se la freccia e' ancora sulla stazione
+      const mins = Math.max(0, Math.round(((nx.t || now) - now) / 60000));
+      rows += `<div class="r mv" style="--ut:${lc};--lt:var(--ts-rail)"><div class="tm"></div><div class="rl"><b class="ar"></b></div><div class="nm mt">${still && !tsGone ? 'ferma a ' + esc(prettyStn(s.n)) : 'tra ' + mins + ' min a ' + esc(prettyStn(nx.n))}</div><div class="bn"></div></div>`;
     }
   });
   const dl = x.delay || 0, cc = stat(dl), first = S[0], last = S[n - 1], nxt = S[Math.min(cur + 1, n - 1)];
@@ -1775,7 +1834,8 @@ function drawLineTrains(){
   const br = box.getBoundingClientRect(), cy = nodes.map(n => { const r = n.getBoundingClientRect(); return [r.left + r.width / 2 - br.left, r.top + r.height / 2 - br.top]; });
   T.forEach(t => {
     const i = Math.min(nodes.length - 2, Math.max(0, Math.floor(t.pos))), f = Math.min(1, t.pos - i), a = cy[i], b = cy[i + 1];
-    const el = document.createElement('button'); el.className = 'tl' + (t.stopped ? ' stop' : ''); el.setAttribute('aria-label', 'Treno ' + t.label);
+    const ty = a[1] + (b[1] - a[1]) * f, ov = cy.some(q => Math.abs(q[1] - ty) < 9);
+    const el = document.createElement('button'); el.className = 'tl' + (t.stopped ? ' stop' : '') + (ov ? ' ov' : ''); el.setAttribute('aria-label', 'Treno ' + t.label);
     el.style.cssText = `left:${a[0]}px;top:${(a[1] + (b[1] - a[1]) * f).toFixed(1)}px;--r:${t.dir < 0 ? -90 : 90}deg;--c:${t.delay >= 5 ? '#FF3B5C' : 'var(--text)'}`;
     el.dataset.train = trainData.trains.indexOf(t); el.innerHTML = `<svg viewBox="-10 -10 20 20"><path d="M9 0 L-6 -7.5 L-2.5 0 L-6 7.5 Z"/></svg>`;
     box.appendChild(el);
@@ -1811,7 +1871,7 @@ function fsTrainsSvg(items, sc, dblOff){
     m.cy = cy; m.w = w; m.lv = lv; placed.push({ x: m.x, y: cy, w: w });
   });
   let h = ''; h += items.map(m => { const t = m.t, late = t.delay >= 5, txt = esc(String(t.num));
-    return `<g class="trn${t.stopped ? ' stop' : ''}" data-train="${m.i}" role="button" aria-label="Treno ${escA(t.label)}">
+    return `<g class="trn${t.stopped ? ' stop' : ''}${m.ov ? ' ov' : ''}" data-train="${m.i}" role="button" aria-label="Treno ${escA(t.label)}">
       ${m.lv ? `<line x1="${m.x.toFixed(1)}" y1="${m.y.toFixed(1)}" x2="${m.x.toFixed(1)}" y2="${(m.cy + (m.up ? 7 : -7)).toFixed(1)}" style="stroke:var(--muted)" stroke-width=".8"/>` : ''}
       <circle cx="${m.x.toFixed(1)}" cy="${m.y.toFixed(1)}" r="14" fill="transparent"/>
       <path transform="translate(${m.x.toFixed(1)} ${m.y.toFixed(1)}) rotate(${m.a.toFixed(0)}) scale(${sc})" d="M9 0 L-6 -7.5 L-2.5 0 L-6 7.5 Z" style="fill:${late ? '#FF3B5C' : 'var(--text)'}"/>
@@ -1849,7 +1909,9 @@ function fsSvg(){
     let k = 0; const D = DBL[t.line];
     if (D){ const xa = fsPoint(t.line, D[0]).x, xb = fsPoint(t.line, D[1]).x; k = Math.max(0, Math.min(1, Math.min(xa - p.x, p.x - xb) / DBL_SW)); }   // 0 fuori, 1 sui binari, rampa sugli scambi (come il disegno)
     const off = (t.dir > 0 ? 1 : -1) * DBL_OFF * k;
-    return { t, i, nx, ny, x: p.x + nx * off, y: p.y + ny * off, a: p.ang + (t.dir < 0 ? 180 : 0), k, up: LBL_BELOW.has(t.line) }; });
+    const L = lineById(t.line), tx = p.x + nx * off, ty = p.y + ny * off;
+    const ov = !!L.st && L.st.some((n, j) => { const q = fsPoint(t.line, j), tall = t.line === 'empoli' && j > DBL.empoli[0] && j < DBL.empoli[1]; return Math.abs(tx - q.x) < 9 && Math.abs(ty - q.y) < (tall ? DBL_OFF + 8 : 10); });   // sopra una stazione
+    return { t, i, nx, ny, x: tx, y: ty, a: p.ang + (t.dir < 0 ? 180 : 0), k, up: LBL_BELOW.has(t.line), ov }; });
   h += fsTrainsSvg(items, 1.35, DBL_OFF);
   return `<svg viewBox="0 -24 770 239" role="group" aria-label="Schema a schermo intero con i treni">${h}</svg>`;
 }
@@ -1881,7 +1943,8 @@ function fsZoomSvg(id){
     if (t.line !== id) return;
     const x = X(t.pos); let k = 0;
     if (D) k = Math.max(0, Math.min(1, Math.min(x - xa, xb - x) / ZSW));   // 0 fuori, 1 sui binari, rampa sugli scambi
-    items.push({ t, i, nx: 0, ny: 1, x, y: y0 + (t.dir > 0 ? 1 : -1) * ZDBL * k, a: ((t.dir > 0) !== rev) ? 0 : 180, k, up: false });   // freccia verso il capolinea; numeri sempre sotto, i nomi stanno sopra
+    const ov = L.st.some((nm, j) => Math.abs(x - X(j)) < 10);   // sopra una stazione
+    items.push({ t, i, nx: 0, ny: 1, x, y: y0 + (t.dir > 0 ? 1 : -1) * ZDBL * k, a: ((t.dir > 0) !== rev) ? 0 : 180, k, up: false, ov });   // freccia verso il capolinea; numeri sempre sotto, i nomi stanno sopra
   });
   h += fsTrainsSvg(items, 1.7, ZDBL);
   return `<svg viewBox="0 -24 770 239" role="group" aria-label="Linea ${escA(L.name)} con i treni">${h}</svg>`;
@@ -1947,9 +2010,8 @@ function drawTrains(){
   drawFs(); renderSheetTrains(); refreshCardTrains(); refreshTrainSheet();
   if (!document.querySelector('#trains')){ drawLineTrains(); return; }
   const svg = document.querySelector('.linemap svg'), box = $('#trains'); if (!svg || !box) return;
-  const old = svg.querySelector('#trg'); if (old) old.remove();
+  paintHomeTrains();
   const T = (trainData && trainData.trains) || [];
-  if (T.length){ const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.id = 'trg'; g.innerHTML = T.map(trainArrow).join(''); svg.appendChild(g); }
   const rows = T.slice().sort((a, b) => a.line.localeCompare(b.line) || a.pos - b.pos).map(t => {
     const L = lineById(t.line), ix = T.indexOf(t);
     return `<div class="tr" data-train="${ix}" style="--c:${L.color}"><svg class="ta" viewBox="-10 -10 20 20" style="transform:rotate(${t.dir < 0 ? 180 : 0}deg)"><path d="M9 0 L-6 -7.5 L-2.5 0 L-6 7.5 Z" style="fill:${L.color};stroke:var(--bg-2);stroke-width:1.2"/></svg>
@@ -1976,7 +2038,7 @@ async function loadTrains(force){
     const prevT = trainData && trainData.t;
     if (prevT && d.t > prevT){ const dt = d.t - prevT; if (dt >= 30000 && dt <= 600000 && (dt < trainPeriod || trainMiss >= 4)) trainPeriod = dt; trainMiss = 0; }   // dati nuovi: imparo il ritmo del server
     else if (prevT && d.t === prevT) trainMiss++;   // il server non ha ancora dati nuovi
-    d.got = Date.now(); trainData = d; trainErr = '';
+    d.got = Date.now(); trainData = d; trainErr = ''; prepTrains(d);
   }catch(e){ trainMiss++; trainErr = 'Treni non disponibili al momento' + (e && e.message ? ' (' + e.message + ')' : '') + '.'; }
   trainBusy = false; drawTrains();
 }
@@ -2012,7 +2074,7 @@ function fsCountdown(){   // «prossimo agg. m:ss» nella testata della vista or
 function trainTick(){   // ogni secondo: aggiorna il conto alla rovescia e, scaduto il tempo, ricarica i treni
   const vis = document.querySelector('#fs') || document.querySelector('#trains') || document.querySelector('.segs');
   if (!vis){ clearInterval(trainTimer); return; }
-  fsCountdown();
+  fsCountdown(); animTrains();
   if (tsNum && document.getElementById('ts') && Date.now() - tsAt >= 20000) renderTrainSheet(false);   // aggiorna i minuti alla prossima fermata
   if (document.querySelector('#fs') && !document.hidden && Date.now() - avvisiAt >= 300000) loadAvvisi(false);
   const now = Date.now(), due = trainData && trainData.t ? trainData.t + trainPeriod + 2500 : trainTry + TRAIN_EVERY;
