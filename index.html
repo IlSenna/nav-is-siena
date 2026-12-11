@@ -762,7 +762,7 @@
 
 <script>
 const API_URL = "https://script.google.com/macros/s/AKfycbxWMhCq9DlfD1IRCIxbSjiWSLGDf1G-vuB1WzhbcPwiWttKx8CZ93hOXq17r8Eb_n01ng/exec";
-const APP_VERSION = "1.28.0";
+const APP_VERSION = "1.28.1";
 
 /* ---------- utilità ---------- */
 const $ = s => document.querySelector(s);
@@ -2052,7 +2052,7 @@ function drawFs(){
   el.querySelector('.fs-map').innerHTML = fsLine ? fsZoomSvg(fsLine) : fsSvg();
   el.querySelector('.fs-sum').innerHTML = (rows ? `<div class="fr fh"><span>Treno</span><span>Linea</span><span>Direzione</span><span>Tratta</span><span>Binario</span><span>Ritardo</span></div>` + rows
     : (!trainErr && !trainData ? trainsLoading() : `<div class="none" style="padding:10px 4px">${trainErr ? esc(trainErr) : 'Nessun treno in circolazione ' + (fsLine ? 'su ' + lineById(fsLine).name : 'sulle tre linee') + ' in questo momento.'}</div>`));
-  el.querySelector('.fs-when').textContent = trainData ? 'agg. ' + hhmm(trainData.t) : '';
+  el.querySelector('.fs-when').textContent = '';   // niente «agg. hh:mm» nella testata
   const shown = fsLine ? T.filter(t => t.line === fsLine).length : T.length;
   el.querySelector('.fs-n').textContent = trainData ? (fsLine ? shown + ' di ' + T.length : String(T.length)) : '';
   el.querySelectorAll('[data-fsl]').forEach(b => { const v = b.dataset.fsl || null; b.classList.toggle('sel', v === fsLine); b.setAttribute('aria-pressed', v === fsLine); const em = b.querySelector('em'); if (em) em.textContent = trainData ? String(v ? T.filter(t => t.line === v).length : T.length) : ''; });
