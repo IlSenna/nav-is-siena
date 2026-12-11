@@ -762,7 +762,7 @@
 
 <script>
 const API_URL = "https://script.google.com/macros/s/AKfycbxWMhCq9DlfD1IRCIxbSjiWSLGDf1G-vuB1WzhbcPwiWttKx8CZ93hOXq17r8Eb_n01ng/exec";
-const APP_VERSION = "1.28.1";
+const APP_VERSION = "1.28.2";
 
 /* ---------- utilità ---------- */
 const $ = s => document.querySelector(s);
@@ -2078,7 +2078,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 function openFs(){
   if ($('#fs')) return;
   const el = document.createElement('div'); el.id = 'fs';
-  el.innerHTML = `<div class="fs-h"><b>Treni in circolazione<span class="fs-n"></span></b><span class="fs-clk"></span><span class="fs-when"></span><span class="fs-cd"></span><button data-trains-refresh>Aggiorna</button><button class="fs-rot" data-fs-close aria-label="Torna in verticale">${ic('rotate')}</button><button class="fs-x" data-fs-close aria-label="Chiudi">×</button></div>
+  el.innerHTML = `<div class="fs-h"><b>Treni in circolazione<span class="fs-n"></span></b><span class="fs-clk"></span><span class="fs-when"></span><span class="fs-cd"></span><button class="fs-rot" data-fs-close aria-label="Torna in verticale">${ic('rotate')}</button><button class="fs-x" data-fs-close aria-label="Chiudi">×</button></div>
     <div class="fs-body"><div class="fs-lines" role="group" aria-label="Linea da ingrandire"><button type="button" data-fsl="" aria-pressed="true">Tutte<em></em></button><button type="button" data-fsl="chiusi" style="--c:${lineById('chiusi').color}"><i></i>Chiusi<em></em></button><button type="button" data-fsl="empoli" style="--c:${lineById('empoli').color}"><i></i>Empoli<em></em></button><button type="button" data-fsl="grosseto" style="--c:${lineById('grosseto').color}"><i></i>Grosseto<em></em></button></div><div class="fs-map"></div><div class="fs-tick" hidden>${ic('info','sm')}<div class="fs-tick-vp"><div class="fs-tick-tx"></div></div></div><div class="fs-sum"></div><div class="none fs-note">Dati presi da «ViaggiaTreno» · posizione stimata dagli orari, non GPS ·</div></div>`;
   document.body.appendChild(el); fsLayout(); window.addEventListener('resize', fsLayout);
   fsLine = null; drawFs(); drawAvvisi(); loadAvvisi(false); startTrains(); haptic(10); wakeOn();
