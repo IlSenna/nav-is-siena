@@ -2005,23 +2005,61 @@ function gXAt(pts, tm){
   for (let k = 1; k < n; k++) if (tm <= pts[k].tm){ const a = pts[k - 1], b = pts[k]; return a.x + (b.x - a.x) * (tm - a.tm) / (b.tm - a.tm); }
   return pts[n - 1].x;
 }
-function gCross(items, L, now){   // incroci tra treni in verso opposto: dove le due linee (ora, posizione) si tagliano
-  const out = [], dbl = DBL[L.id];
+const G_HOLD = 60000;   // il treno che aspetta l'incrocio riparte 1' dopo l'arrivo dell'altro
+const gInDbl = (L, x) => { const d = DBL[L.id]; return !!d && x >= d[0] - 1e-6 && x <= d[1] + 1e-6; };
+function gHit(A, B, now){   // punto (ora, posizione) in cui si tagliano le linee dei due treni, o null
+  const lo = Math.max(A.pts[0].tm, B.pts[0].tm), hi = Math.min(A.pts[A.pts.length - 1].tm, B.pts[B.pts.length - 1].tm); if (hi <= lo) return null;
+  const ts = [lo, hi]; A.pts.concat(B.pts).forEach(q => { if (q.tm > lo && q.tm < hi) ts.push(q.tm); }); ts.sort((u, v) => u - v);
+  let last = null, z0 = null, z1 = null, hit = null;
+  for (const tm of ts){
+    const d = gXAt(A.pts, tm) - gXAt(B.pts, tm);
+    if (Math.abs(d) < 1e-6){ if (z0 === null) z0 = tm; z1 = tm; continue; }
+    if (last && (d > 0) !== (last.d > 0)){ hit = z0 !== null ? (z0 + z1) / 2 : last.tm + (tm - last.tm) * Math.abs(last.d) / (Math.abs(last.d) + Math.abs(d)); break; }
+    last = { tm, d }; z0 = z1 = null;
+  }
+  if (hit === null || hit < now - 60000 || hit > now + 3 * 3600000) return null;
+  return { tm: hit, x: gXAt(A.pts, hit) };
+}
+function gTimeAt(pts, x, last){   // istante in cui il treno e' alla posizione x (interpolato tra due punti); last = ultimo passaggio (partenza), altrimenti il primo (arrivo)
+  let r = null; const put = tm => { if (r === null || (last ? tm > r : tm < r)) r = tm; };
+  pts.forEach((q, k) => { if (q.x === x) put(q.tm); if (k && (pts[k - 1].x - x) * (q.x - x) < 0) put(pts[k - 1].tm + (q.tm - pts[k - 1].tm) * (x - pts[k - 1].x) / (q.x - pts[k - 1].x)); });
+  return r;
+}
+function gHold(A, B, h){   // incrocio a meta' tratta su binario unico: il treno che entra per ultimo aspetta nella stazione di partenza della tratta
+  const lo = Math.floor(h.x), hi = Math.ceil(h.x), ent = X => X.t.dir > 0 ? lo : hi;
+  const eA = gTimeAt(A.pts, ent(A), true), eB = gTimeAt(B.pts, ent(B), true); if (eA === null || eB === null) return false;
+  const W = eA > eB ? A : B, O = W === A ? B : A, eW = Math.max(eA, eB), s = ent(W), tO = gTimeAt(O.pts, s, false); if (tO === null) return false;
+  const rel = tO + G_HOLD, lastPast = W.nPast > 0 ? W.pts[W.nPast - 1].tm : -Infinity;
+  if (eW <= lastPast || eW <= Date.now() || rel <= eW) return false;   // gia' dentro la tratta (posizione stimata): non posso fermarlo, l'incrocio si aggancia alla stazione piu' vicina
+  const bef = W.pts.filter(q => q.tm <= eW + 1), aft = W.pts.filter(q => q.tm > eW + 1), d = rel - eW, l = bef[bef.length - 1], np = bef.slice();
+  if (!(l && l.x === s && Math.abs(l.tm - eW) < 2)) np.push({ tm: eW, x: s });
+  np.push({ tm: rel, x: s });
+  aft.forEach(q => np.push({ tm: q.tm + d, x: q.x }));
+  W.pts = np; (W.holds = W.holds || []).push({ x: s, from: eW, to: rel });
+  return true;
+}
+function gResolve(items, L, now){   // ripete finche' non restano incroci a meta' tratta fuori dal doppio binario (ogni sosta puo' spostare altri incroci)
+  for (let n = 0; n < 40; n++){
+    const hits = [];
+    for (let a = 0; a < items.length; a++) for (let b = a + 1; b < items.length; b++){
+      const A = items[a], B = items[b]; if ((A.t.dir > 0) === (B.t.dir > 0)) continue;
+      const h = gHit(A, B, now); if (!h || gInDbl(L, h.x) || Math.abs(h.x - Math.round(h.x)) < 0.02) continue;
+      hits.push({ A, B, h });
+    }
+    hits.sort((u, v) => u.h.tm - v.h.tm);
+    if (!hits.some(c => gHold(c.A, c.B, c.h))) break;
+  }
+}
+const gWait = (A, B, tm, x) => { for (const it of [A, B]) for (const h of (it.holds || [])) if (h.x === x && tm >= h.from - 1000 && tm <= h.to + 1000) return { t: it.t, min: Math.max(1, Math.round((h.to - h.from) / 60000)) }; return null; };
+function gCross(items, L, now){   // incroci tra treni in verso opposto: in stazione; solo sul doppio binario possono cadere anche in linea
+  const out = [];
   for (let a = 0; a < items.length; a++) for (let b = a + 1; b < items.length; b++){
     const A = items[a], B = items[b]; if ((A.t.dir > 0) === (B.t.dir > 0)) continue;
-    const lo = Math.max(A.pts[0].tm, B.pts[0].tm), hi = Math.min(A.pts[A.pts.length - 1].tm, B.pts[B.pts.length - 1].tm); if (hi <= lo) continue;
-    const ts = [lo, hi]; A.pts.concat(B.pts).forEach(q => { if (q.tm > lo && q.tm < hi) ts.push(q.tm); }); ts.sort((u, v) => u - v);
-    let last = null, z0 = null, z1 = null, hit = null;
-    for (const tm of ts){
-      const d = gXAt(A.pts, tm) - gXAt(B.pts, tm);
-      if (Math.abs(d) < 1e-6){ if (z0 === null) z0 = tm; z1 = tm; continue; }
-      if (last && (d > 0) !== (last.d > 0)){ hit = z0 !== null ? (z0 + z1) / 2 : last.tm + (tm - last.tm) * Math.abs(last.d) / (Math.abs(last.d) + Math.abs(d)); break; }
-      last = { tm, d }; z0 = z1 = null;
-    }
-    if (hit === null || hit < now - 60000 || hit > now + 3 * 3600000) continue;
-    const x = gXAt(A.pts, hit); if (dbl && x > dbl[0] && x < dbl[1]) continue;   // sul doppio binario non e' un vero incrocio
-    const ni = Math.round(x);
-    out.push({ tm: hit, x, near: Math.abs(x - ni) <= 0.3 ? ni : -1, a: A.t, b: B.t });
+    const h = gHit(A, B, now); if (!h) continue;
+    let x = h.x, near = -1;
+    if (gInDbl(L, x)){ const ni = Math.round(x); if (Math.abs(x - ni) < 0.05){ x = ni; near = ni; } }   // doppio binario: stazione solo se coincide, altrimenti in linea
+    else { x = Math.round(x); near = x; }   // binario unico: sempre in stazione
+    out.push({ tm: h.tm, x, near, wait: near >= 0 ? gWait(A, B, h.tm, near) : null, a: A.t, b: B.t });
   }
   return out.sort((u, v) => u.tm - v.tm);
 }
@@ -2031,7 +2069,7 @@ function gGraph(lineId){
   const X = tm => G.LM + (tm - t0) / span * pw, Y = x => G.TOP + x * G.RH, f = v => v.toFixed(1);
   const items = [], T = (trainData && trainData.trains) || [];
   T.forEach((t, i) => { if (t.line !== lineId) return; const q = gPath(t, L, now); if (q) items.push({ t, i, pts: q.pts, nPast: q.nPast }); });
-  const cr = gCross(items, L, now), sel = cr[gSel] || null;
+  gResolve(items, L, now); const cr = gCross(items, L, now), sel = cr[gSel] || null;
   let h = `<defs><clipPath id="gclip"><rect x="${G.LM}" y="${G.TOP - 8}" width="${pw}" height="${H - G.TOP + 8}"/></clipPath></defs>`;
   L.st.forEach((nm, i) => { h += `<line x1="${G.LM}" x2="${W - G.RM}" y1="${Y(i)}" y2="${Y(i)}" stroke="var(--line)" stroke-width="1"/><text data-fsstn="${lineId}:${i}" x="${G.LM - 6}" y="${Y(i) + 3.5}" text-anchor="end" font-size="10.5" style="fill:var(--muted);font-weight:600;cursor:pointer">${esc(fsShort(nm))}</text>`; });
   const q15 = 15 * 60000;
@@ -2061,8 +2099,8 @@ function gGraph(lineId){
   const dl = t => { const d = Math.round(t.delay || 0); return d >= 1 ? ` <em>+${d}′</em>` : ''; };
   const list = !cr.length ? `<div class="gx-n">Nessun incrocio previsto su ${esc(L.name)} nelle prossime 3 ore.</div>`
     : `<div class="gx-h">Incroci previsti · ${esc(L.name)}</div>` + cr.slice(0, 10).map((c, k) => {
-      const place = c.near >= 0 ? esc(prettyStn(L.st[c.near])) : 'tra ' + esc(prettyStn(L.st[Math.floor(c.x)])) + ' e ' + esc(prettyStn(L.st[Math.ceil(c.x)]));
-      return `<div class="gx${k === gSel ? ' sel' : ''}" data-gx="${k}"><b>${hhmm(c.tm)}</b><span>${place}</span><span>${esc(c.a.label)}${dl(c.a)} ⇄ ${esc(c.b.label)}${dl(c.b)}<small>${c.a.dir > 0 ? 'verso ' + esc(prettyStn(L.st[L.st.length - 1])) : 'verso Siena'} · ${c.b.dir > 0 ? 'verso ' + esc(prettyStn(L.st[L.st.length - 1])) : 'verso Siena'}</small></span></div>`; }).join('');
+      const place = c.near >= 0 ? esc(prettyStn(L.st[c.near])) : 'in linea tra ' + esc(prettyStn(L.st[Math.floor(c.x)])) + ' e ' + esc(prettyStn(L.st[Math.ceil(c.x)])), wt = c.wait ? `<small>${esc(c.wait.t.label)} attende ${c.wait.min}′</small>` : '';
+      return `<div class="gx${k === gSel ? ' sel' : ''}" data-gx="${k}"><b>${hhmm(c.tm)}</b><span>${place}${wt}</span><span>${esc(c.a.label)}${dl(c.a)} ⇄ ${esc(c.b.label)}${dl(c.b)}<small>${c.a.dir > 0 ? 'verso ' + esc(prettyStn(L.st[L.st.length - 1])) : 'verso Siena'} · ${c.b.dir > 0 ? 'verso ' + esc(prettyStn(L.st[L.st.length - 1])) : 'verso Siena'}</small></span></div>`; }).join('');
   return { svg: `<svg viewBox="0 0 ${W} ${f(H)}" role="group" aria-label="Grafico orario ${esc(L.name)}">${h}</svg>`, list };
 }
 const gBusiest = () => { const T = (trainData && trainData.trains) || [], c = { chiusi: 0, empoli: 0, grosseto: 0 }; T.forEach(t => { if (c[t.line] !== undefined) c[t.line]++; }); return Object.keys(c).sort((a, b) => c[b] - c[a])[0]; };
