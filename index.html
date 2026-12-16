@@ -777,7 +777,7 @@
 
 <script>
 const API_URL = "https://script.google.com/macros/s/AKfycbxWMhCq9DlfD1IRCIxbSjiWSLGDf1G-vuB1WzhbcPwiWttKx8CZ93hOXq17r8Eb_n01ng/exec";
-const APP_VERSION = "1.30.1";
+const APP_VERSION = "1.30.2";
 
 /* ---------- utilità ---------- */
 const $ = s => document.querySelector(s);
@@ -2099,7 +2099,7 @@ function gCross(items, L, now){   // incroci tra treni in verso opposto: in staz
 function gGraph(lineId){
   const L = lineById(lineId), now = Date.now(), W = G.W, n = L.st.length, pw = W - G.LM - G.RM;
   const H = G.TOP + (n - 1) * G.RH + 16, t0 = now - G.PAST * 60000, span = (G.PAST + G.FUT) * 60000;
-  const X = tm => G.LM + (tm - t0) / span * pw, Y = x => G.TOP + x * G.RH, f = v => v.toFixed(1);
+  const flip = lineId === 'empoli', X = tm => G.LM + (tm - t0) / span * pw, Y = x => G.TOP + (flip ? n - 1 - x : x) * G.RH, f = v => v.toFixed(1);   // Siena - Empoli invertita: Empoli in alto, Siena in basso
   const items = [], T = (trainData && trainData.trains) || [];
   T.forEach((t, i) => { if (t.line !== lineId) return; const q = gPath(t, L, now); if (q) items.push({ t, i, pts: q.pts, nPast: q.nPast }); });
   gResolve(items, L, now, false, gPlanned(items, L, now)); const cr = gCross(items, L, now), sel = cr[gSel] || null;
@@ -2122,7 +2122,7 @@ function gGraph(lineId){
     const li = it.nPast > 0 && it.nPast < it.pts.length && it.pts[it.nPast - 1].tm === now ? it.nPast - 1 : -1;   // punto «adesso»
     const lp = li >= 0 ? it.pts[li] : (it.pts.find(q => q.tm >= t0 && q.tm <= t0 + span) || null);
     let lab = '';
-    if (lp){ const lx = X(lp.tm), ly = Y(lp.x); h += (li >= 0 ? `<circle cx="${f(lx)}" cy="${f(ly)}" r="3.6" fill="${col}" stroke="var(--bg)" stroke-width="1.6"/>` : ''); lab = `<text x="${f(lx + 6)}" y="${f(lp.x < 0.7 ? ly + 13 : ly - 5)}" font-size="9.5" pointer-events="none"${dim ? ' opacity=".3"' : ''} style="fill:var(--text);font-weight:800;paint-order:stroke;stroke:var(--bg);stroke-width:2.5px">${esc(String(it.t.num))}</text>`; }
+    if (lp){ const lx = X(lp.tm), ly = Y(lp.x); h += (li >= 0 ? `<circle cx="${f(lx)}" cy="${f(ly)}" r="3.6" fill="${col}" stroke="var(--bg)" stroke-width="1.6"/>` : ''); lab = `<text x="${f(lx + 6)}" y="${f((flip ? n - 1 - lp.x : lp.x) < 0.7 ? ly + 13 : ly - 5)}" font-size="9.5" pointer-events="none"${dim ? ' opacity=".3"' : ''} style="fill:var(--text);font-weight:800;paint-order:stroke;stroke:var(--bg);stroke-width:2.5px">${esc(String(it.t.num))}</text>`; }
     h += '</g>' + lab;
   });
   cr.forEach((c, k) => {
