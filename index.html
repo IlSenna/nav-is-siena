@@ -224,6 +224,15 @@
   html[data-theme=light] #fs{--g-rd:#D6264A;--g-x:#D9890A}
   .fs-h .fs-mode{flex:none;height:24px;padding:0 10px;border-radius:10px;font-size:12px;font-weight:800;white-space:nowrap;background:rgba(224,101,63,.16);color:var(--accent-2)}
   #fs.gmode .fs-lines [data-fsl=""]{display:none}
+  .fs-h .fs-shr{flex:none;display:flex;align-items:center;justify-content:center;width:30px;height:24px;padding:0;border-radius:10px;background:rgba(224,101,63,.16);color:var(--accent-2)}
+  .fs-shr .ic{width:16px;height:16px}
+  #fs:not(.gmode) .fs-shr{display:none}
+  #gshare{position:fixed;inset:0;z-index:95;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;padding:12px}
+  #gshare .gs-b{max-width:100%;max-height:100%;display:flex;flex-direction:column;align-items:center;gap:10px}
+  #gshare img{max-width:100%;max-height:calc(100vh - 110px);object-fit:contain;border-radius:8px;background:var(--bg)}
+  #gshare .gs-t{font-size:12.5px;color:#fff;opacity:.85;text-align:center}
+  #gshare .gs-r{display:flex;gap:10px}
+  #gshare .gs-a,#gshare .gs-c{height:34px;padding:0 16px;border-radius:12px;font-size:13px;font-weight:800;display:inline-flex;align-items:center;background:var(--accent);color:#fff;border:0;text-decoration:none}
   .fs-cross{margin:6px 0 0;padding:8px 10px;border-radius:12px;background:var(--surf);border:1px solid var(--line)}
   .fs-cross[hidden]{display:none}
   .fs-cross .gx-h{font-size:12px;font-weight:800;letter-spacing:.3px;margin-bottom:4px}
@@ -777,7 +786,7 @@
 
 <script>
 const API_URL = "https://script.google.com/macros/s/AKfycbxWMhCq9DlfD1IRCIxbSjiWSLGDf1G-vuB1WzhbcPwiWttKx8CZ93hOXq17r8Eb_n01ng/exec";
-const APP_VERSION = "1.30.2";
+const APP_VERSION = "1.32.1";
 
 /* ---------- utilità ---------- */
 const $ = s => document.querySelector(s);
@@ -2129,14 +2138,59 @@ function gGraph(lineId){
     const x = X(c.tm); if (x < G.LM || x > W - G.RM) return; const y = Y(c.x);
     h += `<g data-gx="${k}" style="cursor:pointer"><circle cx="${f(x)}" cy="${f(y)}" r="11" fill="transparent"/><circle cx="${f(x)}" cy="${f(y)}" r="${k === gSel ? 6.5 : 5}" fill="${k === gSel ? 'var(--g-x)' : 'var(--bg)'}" stroke="var(--g-x)" stroke-width="2.2"/></g>`;
   });
+  const dp = t => { const d = Math.round(t.delay || 0); return d >= 1 ? ' +' + d + '′' : ''; };
+  const gRow = c => hhmm(c.tm) + '   ' + (c.near >= 0 ? prettyStn(L.st[c.near]) : 'in linea tra ' + prettyStn(L.st[Math.floor(c.x)]) + ' e ' + prettyStn(L.st[Math.ceil(c.x)])) + (c.wait ? ' (' + c.wait.t.label + ' attende ' + c.wait.min + '′)' : '') + '   ·   ' + c.a.label + dp(c.a) + ' ⇄ ' + c.b.label + dp(c.b);
   const dl = t => { const d = Math.round(t.delay || 0); return d >= 1 ? ` <em>+${d}′</em>` : ''; };
   const list = !cr.length ? `<div class="gx-n">Nessun incrocio previsto su ${esc(L.name)} nelle prossime 3 ore.</div>`
     : `<div class="gx-h">Incroci previsti · ${esc(L.name)}</div>` + cr.slice(0, 10).map((c, k) => {
       const place = c.near >= 0 ? esc(prettyStn(L.st[c.near])) : 'in linea tra ' + esc(prettyStn(L.st[Math.floor(c.x)])) + ' e ' + esc(prettyStn(L.st[Math.ceil(c.x)])), wt = c.wait ? `<small>${esc(c.wait.t.label)} attende ${c.wait.min}′</small>` : '';
       return `<div class="gx${k === gSel ? ' sel' : ''}" data-gx="${k}"><b>${hhmm(c.tm)}</b><span>${place}${wt}</span><span>${esc(c.a.label)}${dl(c.a)} ⇄ ${esc(c.b.label)}${dl(c.b)}<small>${c.a.dir > 0 ? 'verso ' + esc(prettyStn(L.st[L.st.length - 1])) : 'verso Siena'} · ${c.b.dir > 0 ? 'verso ' + esc(prettyStn(L.st[L.st.length - 1])) : 'verso Siena'}</small></span></div>`; }).join('');
-  return { svg: `<svg viewBox="0 0 ${W} ${f(H)}" role="group" aria-label="Grafico orario ${esc(L.name)}">${h}</svg>`, list };
+  return { svg: `<svg viewBox="0 0 ${W} ${f(H)}" role="group" aria-label="Grafico orario ${esc(L.name)}">${h}</svg>`, list, rows: cr.slice(0, 10).map(gRow) };
 }
 const gBusiest = () => { const T = (trainData && trainData.trains) || [], c = { chiusi: 0, empoli: 0, grosseto: 0 }; T.forEach(t => { if (c[t.line] !== undefined) c[t.line]++; }); return Object.keys(c).sort((a, b) => c[b] - c[a])[0]; };
+/* ---------- condividi il grafico orario come immagine PNG ---------- */
+function gBlob(){   // grafico + elenco incroci disegnati su un'immagine (le variabili CSS del tema vengono sostituite coi loro valori)
+  return new Promise((ok, ko) => {
+    const lid = gLine || 'chiusi', L = lineById(lid), sv = gSel; gSel = -1; let g; try{ g = gGraph(lid); } finally { gSel = sv; }   // senza evidenziazioni
+    const cs = getComputedStyle($('#fs') || document.body), v = n => cs.getPropertyValue(n).trim(), vb = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(g.svg); if (!vb) return ko(new Error('svg'));
+    const W = +vb[1], H = +vb[2], S = 2, font = cs.fontFamily || 'sans-serif';
+    const svg = g.svg.replace(/var\((--[\w-]+)\)/g, (m, n) => v(n) || '#888').replace('<svg ', `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" font-family="${font.replace(/"/g, "'")}" `);
+    const img = new Image();
+    img.onerror = () => ko(new Error('img'));
+    img.onload = () => {
+      const rows = g.rows, HEAD = 42, LH = 17, foot = (rows.length ? 28 + rows.length * LH : 20) + 34, tot = HEAD + H + foot;
+      const c = document.createElement('canvas'); c.width = W * S; c.height = Math.round(tot * S);
+      const x = c.getContext('2d'); x.scale(S, S); x.fillStyle = v('--bg') || '#fff'; x.fillRect(0, 0, W, tot);
+      const tx = v('--text') || '#000', mu = v('--muted') || '#888';
+      x.fillStyle = tx; x.font = `800 16px ${font}`; x.fillText('Grafico orario · ' + L.name, 16, 26);
+      x.fillStyle = mu; x.font = `600 12px ${font}`; x.textAlign = 'right'; x.fillText(new Date().toLocaleString('it-IT', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }), W - 16, 26); x.textAlign = 'left';
+      x.drawImage(img, 0, HEAD, W, H);
+      let y = HEAD + H + 20;
+      if (rows.length){ x.fillStyle = tx; x.font = `800 13px ${font}`; x.fillText('Incroci previsti', 16, y); y += 8; x.font = `600 12.5px ${font}`; rows.forEach(r => { y += LH; x.fillText(r, 16, y); }); }
+      else { x.fillStyle = mu; x.font = `600 12.5px ${font}`; x.fillText('Nessun incrocio previsto nelle prossime 3 ore', 16, y); }
+      x.fillStyle = mu; x.font = `600 10.5px ${font}`; x.fillText('Dati ViaggiaTreno · posizione stimata dagli orari, non GPS', 16, tot - 10);
+      c.toBlob(b => b ? ok(b) : ko(new Error('png')), 'image/png');
+    };
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  });
+}
+const gB64 = b => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = ko; r.readAsDataURL(b); });
+function gShowImg(blob, name){   // ultima risorsa (es. WebView senza condivisione): anteprima da salvare o condividere a mano
+  const old = $('#gshare'); if (old) old.remove();
+  const url = URL.createObjectURL(blob), d = document.createElement('div'); d.id = 'gshare';
+  d.innerHTML = '<div class="gs-b"><img alt="Grafico orario"><div class="gs-t">Tieni premuto sull\'immagine per salvarla o condividerla</div><div class="gs-r"><a class="gs-a">Scarica</a><button type="button" class="gs-c">Chiudi</button></div></div>';
+  d.querySelector('img').src = url; const a = d.querySelector('a'); a.href = url; a.download = name;
+  const close = () => { d.remove(); setTimeout(() => URL.revokeObjectURL(url), 500); };
+  d.querySelector('.gs-c').addEventListener('click', close); d.addEventListener('click', e => { if (e.target === d) close(); });
+  document.body.appendChild(d);
+}
+async function gShare(){
+  const lid = gLine || 'chiusi', L = lineById(lid), name = `grafico-orario-${lid}-${hhmm(Date.now()).replace(':', '')}.png`, title = 'Grafico orario ' + L.name;
+  let blob; try{ blob = await gBlob(); }catch(e){ toast('Impossibile creare l\'immagine'); return; }
+  try{ const f = new File([blob], name, { type: 'image/png' }); if (navigator.canShare && navigator.canShare({ files: [f] })){ await navigator.share({ files: [f], title }); return; } }catch(e){ if (e && e.name === 'AbortError') return; }   // condivisione del browser
+  try{ const P = window.Capacitor && window.Capacitor.Plugins; if (P && P.Filesystem && P.Share){ const r = await P.Filesystem.writeFile({ path: name, data: await gB64(blob), directory: 'CACHE' }); await P.Share.share({ title, files: [r.uri] }); return; } }catch(e){ if (/cancel/i.test(String(e && (e.message || e)))) return; }   // app Android con plugin Share + Filesystem
+  gShowImg(blob, name);
+}
 function paintFsMap(m){
   const fs = $('#fs'), cx = fs && fs.querySelector('.fs-cross');
   if (fsMode === 'graph'){ const g = gGraph(gLine || 'chiusi'); m.innerHTML = g.svg; if (cx){ cx.hidden = false; cx.innerHTML = g.list; } gAt = Date.now(); return; }
@@ -2264,7 +2318,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 function openFs(){
   if ($('#fs')) return;
   const el = document.createElement('div'); el.id = 'fs';
-  el.innerHTML = `<div class="fs-h"><b>Treni in circolazione<span class="fs-n"></span></b><span class="fs-clk"></span><span class="fs-when"></span><button class="fs-mode" data-fs-mode>Grafico orario</button><span class="fs-cd"></span><button class="fs-rot" data-fs-close aria-label="Torna in verticale">${ic('rotate')}</button><button class="fs-x" data-fs-close aria-label="Chiudi">×</button></div>
+  el.innerHTML = `<div class="fs-h"><b>Treni in circolazione<span class="fs-n"></span></b><span class="fs-clk"></span><span class="fs-when"></span><button class="fs-mode" data-fs-mode>Grafico orario</button><button class="fs-shr" data-fs-share aria-label="Condividi il grafico" title="Condividi">${ic('share')}</button><span class="fs-cd"></span><button class="fs-rot" data-fs-close aria-label="Torna in verticale">${ic('rotate')}</button><button class="fs-x" data-fs-close aria-label="Chiudi">×</button></div>
     <div class="fs-body"><div class="fs-lines" role="group" aria-label="Linea da ingrandire"><button type="button" data-fsl="" aria-pressed="true">Tutte<em></em></button><button type="button" data-fsl="chiusi" style="--c:${lineById('chiusi').color}"><i></i>Chiusi<em></em></button><button type="button" data-fsl="empoli" style="--c:${lineById('empoli').color}"><i></i>Empoli<em></em></button><button type="button" data-fsl="grosseto" style="--c:${lineById('grosseto').color}"><i></i>Grosseto<em></em></button></div><div class="fs-map"></div><div class="fs-cross" hidden></div><div class="fs-tick" hidden>${ic('info','sm')}<div class="fs-tick-vp"><div class="fs-tick-tx"></div></div></div><div class="fs-sum"></div><div class="none fs-note">Dati presi da «ViaggiaTreno» · posizione stimata dagli orari, non GPS ·</div></div>`;
   document.body.appendChild(el); fsLayout(); window.addEventListener('resize', fsLayout);
   fsLine = null; fsVB = null; fsMode = 'map'; gSel = -1; drawFs(); drawAvvisi(); loadAvvisi(false); startTrains(); haptic(10); wakeOn();
@@ -2476,6 +2530,7 @@ document.addEventListener('click', e => {
   if (sh){ const [lid, ix] = sh.dataset.fsstn.split(':'), i = +ix; stnBoard = (stnBoard && stnBoard.line === lid && stnBoard.idx === i) ? null : { line: lid, idx: i, mode: stnBoard ? stnBoard.mode : 'arr' }; haptic(8); renderStnBoard(); return; }   // tocca una stazione: monitor arrivi/partenze (di nuovo per chiuderlo)
   const sm = t.closest('[data-stb-mode]'); if (sm){ if (stnBoard){ stnBoard.mode = sm.dataset.stbMode; haptic(6); renderStnBoard(); } return; }
   if (t.closest('[data-stb-close]')){ stnBoard = null; renderStnBoard(); return; }
+  if (t.closest('[data-fs-share]')){ haptic(8); gShare(); return; }   // condividi il grafico come immagine
   const fm = t.closest('[data-fs-mode]');
   if (fm){ fsMode = fsMode === 'graph' ? 'map' : 'graph'; if (fsMode === 'graph' && !gLine) gLine = fsLine || gBusiest(); gSel = -1; stnBoard = null; renderStnBoard(); haptic(8); drawFs(); return; }   // schema <-> grafico orario
   const gx = t.closest('[data-gx]');
