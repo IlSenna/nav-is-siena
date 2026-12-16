@@ -777,7 +777,7 @@
 
 <script>
 const API_URL = "https://script.google.com/macros/s/AKfycbxWMhCq9DlfD1IRCIxbSjiWSLGDf1G-vuB1WzhbcPwiWttKx8CZ93hOXq17r8Eb_n01ng/exec";
-const APP_VERSION = "1.29.0";
+const APP_VERSION = "1.30.0";
 
 /* ---------- utilità ---------- */
 const $ = s => document.querySelector(s);
@@ -2005,9 +2005,10 @@ function gXAt(pts, tm){
   for (let k = 1; k < n; k++) if (tm <= pts[k].tm){ const a = pts[k - 1], b = pts[k]; return a.x + (b.x - a.x) * (tm - a.tm) / (b.tm - a.tm); }
   return pts[n - 1].x;
 }
-const G_HOLD = 60000;   // il treno che aspetta l'incrocio riparte 1' dopo l'arrivo dell'altro
+const G_HOLD = 60000;                // il treno che aspetta l'incrocio riparte 1' dopo l'arrivo dell'altro
+const G_PLAN_TOL = 10 * 60000;       // si tiene la stazione d'incrocio dell'orario teorico se costa al massimo 10' di attesa in piu' della migliore
 const gInDbl = (L, x) => { const d = DBL[L.id]; return !!d && x >= d[0] - 1e-6 && x <= d[1] + 1e-6; };
-function gHit(A, B, now){   // punto (ora, posizione) in cui si tagliano le linee dei due treni, o null
+function gHit(A, B, t1, t2){   // punto (ora, posizione) in cui si tagliano le linee dei due treni (con ora tra t1 e t2), o null
   const lo = Math.max(A.pts[0].tm, B.pts[0].tm), hi = Math.min(A.pts[A.pts.length - 1].tm, B.pts[B.pts.length - 1].tm); if (hi <= lo) return null;
   const ts = [lo, hi]; A.pts.concat(B.pts).forEach(q => { if (q.tm > lo && q.tm < hi) ts.push(q.tm); }); ts.sort((u, v) => u - v);
   let last = null, z0 = null, z1 = null, hit = null;
@@ -2017,7 +2018,7 @@ function gHit(A, B, now){   // punto (ora, posizione) in cui si tagliano le line
     if (last && (d > 0) !== (last.d > 0)){ hit = z0 !== null ? (z0 + z1) / 2 : last.tm + (tm - last.tm) * Math.abs(last.d) / (Math.abs(last.d) + Math.abs(d)); break; }
     last = { tm, d }; z0 = z1 = null;
   }
-  if (hit === null || hit < now - 60000 || hit > now + 3 * 3600000) return null;
+  if (hit === null || hit < t1 || hit > t2) return null;
   return { tm: hit, x: gXAt(A.pts, hit) };
 }
 function gTimeAt(pts, x, last){   // istante in cui il treno e' alla posizione x (interpolato tra due punti); last = ultimo passaggio (partenza), altrimenti il primo (arrivo)
@@ -2025,37 +2026,68 @@ function gTimeAt(pts, x, last){   // istante in cui il treno e' alla posizione x
   pts.forEach((q, k) => { if (q.x === x) put(q.tm); if (k && (pts[k - 1].x - x) * (q.x - x) < 0) put(pts[k - 1].tm + (q.tm - pts[k - 1].tm) * (x - pts[k - 1].x) / (q.x - pts[k - 1].x)); });
   return r;
 }
-function gHold(A, B, h){   // incrocio a meta' tratta su binario unico: il treno che entra per ultimo aspetta nella stazione di partenza della tratta
-  const lo = Math.floor(h.x), hi = Math.ceil(h.x), ent = X => X.t.dir > 0 ? lo : hi;
-  const eA = gTimeAt(A.pts, ent(A), true), eB = gTimeAt(B.pts, ent(B), true); if (eA === null || eB === null) return false;
-  const W = eA > eB ? A : B, O = W === A ? B : A, eW = Math.max(eA, eB), s = ent(W), tO = gTimeAt(O.pts, s, false); if (tO === null) return false;
-  const rel = tO + G_HOLD, lastPast = W.nPast > 0 ? W.pts[W.nPast - 1].tm : -Infinity;
-  if (eW <= lastPast || eW <= Date.now() || rel <= eW) return false;   // gia' dentro la tratta (posizione stimata): non posso fermarlo, l'incrocio si aggancia alla stazione piu' vicina
-  const bef = W.pts.filter(q => q.tm <= eW + 1), aft = W.pts.filter(q => q.tm > eW + 1), d = rel - eW, l = bef[bef.length - 1], np = bef.slice();
-  if (!(l && l.x === s && Math.abs(l.tm - eW) < 2)) np.push({ tm: eW, x: s });
-  np.push({ tm: rel, x: s });
+function gOpt(A, B, s, now, plan){   // incrocio nella stazione s: chi arriva prima aspetta l'altro. null se non e' fattibile
+  const a1 = gTimeAt(A.pts, s, false), b1 = gTimeAt(B.pts, s, false); if (a1 === null || b1 === null) return null;
+  const W = a1 <= b1 ? A : B, eW = gTimeAt(W.pts, s, true), rel = Math.max(a1, b1) + G_HOLD;
+  const lastPast = W.nPast > 0 ? W.pts[W.nPast - 1].tm : -Infinity;
+  if (rel <= eW) return null;
+  if (!plan && (eW <= lastPast || eW <= now)) return null;   // gia' passato da li' (posizione stimata): non posso fermarlo
+  return { W, s, eW, rel, cost: rel - eW };
+}
+function gHold(A, B, h, now, plan, pc){   // incrocio a meta' tratta su binario unico: uno dei due treni aspetta in una stazione e l'incrocio avviene li'
+  const lo = Math.floor(h.x), hi = Math.ceil(h.x);
+  const opts = [lo, hi].map(s => gOpt(A, B, s, now, plan)).filter(Boolean).sort((u, v) => u.cost - v.cost);
+  let o = opts[0] || null;
+  if (pc !== undefined){   // stazione dove l'orario teorico prevede l'incrocio dei due treni
+    const q = (pc === lo || pc === hi) ? opts.find(c => c.s === pc) : gOpt(A, B, pc, now, plan);
+    if (q && (!o || q.cost <= o.cost + G_PLAN_TOL)) o = q;
+  }
+  if (!o) return false;
+  const W = o.W, bef = W.pts.filter(q => q.tm <= o.eW + 1), aft = W.pts.filter(q => q.tm > o.eW + 1), d = o.rel - o.eW, l = bef[bef.length - 1], np = bef.slice();
+  if (!(l && l.x === o.s && Math.abs(l.tm - o.eW) < 2)) np.push({ tm: o.eW, x: o.s });
+  np.push({ tm: o.rel, x: o.s });
   aft.forEach(q => np.push({ tm: q.tm + d, x: q.x }));
-  W.pts = np; (W.holds = W.holds || []).push({ x: s, from: eW, to: rel });
+  W.pts = np; (W.holds = W.holds || []).push({ x: o.s, from: o.eW, to: o.rel });
   return true;
 }
-function gResolve(items, L, now){   // ripete finche' non restano incroci a meta' tratta fuori dal doppio binario (ogni sosta puo' spostare altri incroci)
-  for (let n = 0; n < 40; n++){
+function gResolve(items, L, now, plan, pcMap){   // ripete finche' non restano incroci a meta' tratta fuori dal doppio binario (ogni sosta puo' spostare altri incroci)
+  const t1 = plan ? now - 3 * 3600000 : now - 60000, t2 = plan ? now + 4 * 3600000 : now + 3 * 3600000;
+  for (let n = 0; n < 200; n++){
     const hits = [];
     for (let a = 0; a < items.length; a++) for (let b = a + 1; b < items.length; b++){
       const A = items[a], B = items[b]; if ((A.t.dir > 0) === (B.t.dir > 0)) continue;
-      const h = gHit(A, B, now); if (!h || gInDbl(L, h.x) || Math.abs(h.x - Math.round(h.x)) < 0.02) continue;
+      const h = gHit(A, B, t1, t2); if (!h || gInDbl(L, h.x) || Math.abs(h.x - Math.round(h.x)) < 0.02) continue;
       hits.push({ A, B, h });
     }
     hits.sort((u, v) => u.h.tm - v.h.tm);
-    if (!hits.some(c => gHold(c.A, c.B, c.h))) break;
+    if (!hits.some(c => gHold(c.A, c.B, c.h, now, plan, pcMap ? pcMap[gKey(c.A, c.B)] : undefined))) break;
   }
+}
+const gKey = (A, B) => A.i < B.i ? A.i + '-' + B.i : B.i + '-' + A.i;
+function gPlan(t, L){   // percorso secondo l'orario teorico (stessi punti del percorso reale, ma con gli orari programmati)
+  const S = t.stops; if (!S) return null; const P = [];
+  S.forEach(s => { if (s.s || !s.p) return; const x = stIndex(L, s.n); if (x >= 0) P.push({ tm: s.p, x }); });
+  if (P.length < 2) return null;
+  for (let k = 1; k < P.length; k++) if (P[k].tm <= P[k - 1].tm) P[k].tm = P[k - 1].tm + 1000;
+  return P;
+}
+function gPlanned(items, L, now){   // stazione d'incrocio prevista dall'orario teorico, per ogni coppia di treni (stessa regola, applicata agli orari programmati)
+  const pl = []; items.forEach(it => { const P = gPlan(it.t, L); if (P) pl.push({ t: it.t, i: it.i, pts: P, nPast: 0 }); });
+  gResolve(pl, L, now, true);
+  const m = {};
+  for (let a = 0; a < pl.length; a++) for (let b = a + 1; b < pl.length; b++){
+    const A = pl[a], B = pl[b]; if ((A.t.dir > 0) === (B.t.dir > 0)) continue;
+    const h = gHit(A, B, now - 3 * 3600000, now + 4 * 3600000);
+    if (h && !gInDbl(L, h.x) && Math.abs(h.x - Math.round(h.x)) < 0.02) m[gKey(A, B)] = Math.round(h.x);
+  }
+  return m;
 }
 const gWait = (A, B, tm, x) => { for (const it of [A, B]) for (const h of (it.holds || [])) if (h.x === x && tm >= h.from - 1000 && tm <= h.to + 1000) return { t: it.t, min: Math.max(1, Math.round((h.to - h.from) / 60000)) }; return null; };
 function gCross(items, L, now){   // incroci tra treni in verso opposto: in stazione; solo sul doppio binario possono cadere anche in linea
   const out = [];
   for (let a = 0; a < items.length; a++) for (let b = a + 1; b < items.length; b++){
     const A = items[a], B = items[b]; if ((A.t.dir > 0) === (B.t.dir > 0)) continue;
-    const h = gHit(A, B, now); if (!h) continue;
+    const h = gHit(A, B, now - 60000, now + 3 * 3600000); if (!h) continue;
     let x = h.x, near = -1;
     if (gInDbl(L, x)){ const ni = Math.round(x); if (Math.abs(x - ni) < 0.05){ x = ni; near = ni; } }   // doppio binario: stazione solo se coincide, altrimenti in linea
     else { x = Math.round(x); near = x; }   // binario unico: sempre in stazione
@@ -2069,7 +2101,7 @@ function gGraph(lineId){
   const X = tm => G.LM + (tm - t0) / span * pw, Y = x => G.TOP + x * G.RH, f = v => v.toFixed(1);
   const items = [], T = (trainData && trainData.trains) || [];
   T.forEach((t, i) => { if (t.line !== lineId) return; const q = gPath(t, L, now); if (q) items.push({ t, i, pts: q.pts, nPast: q.nPast }); });
-  gResolve(items, L, now); const cr = gCross(items, L, now), sel = cr[gSel] || null;
+  gResolve(items, L, now, false, gPlanned(items, L, now)); const cr = gCross(items, L, now), sel = cr[gSel] || null;
   let h = `<defs><clipPath id="gclip"><rect x="${G.LM}" y="${G.TOP - 8}" width="${pw}" height="${H - G.TOP + 8}"/></clipPath></defs>`;
   L.st.forEach((nm, i) => { h += `<line x1="${G.LM}" x2="${W - G.RM}" y1="${Y(i)}" y2="${Y(i)}" stroke="var(--line)" stroke-width="1"/><text data-fsstn="${lineId}:${i}" x="${G.LM - 6}" y="${Y(i) + 3.5}" text-anchor="end" font-size="10.5" style="fill:var(--muted);font-weight:600;cursor:pointer">${esc(fsShort(nm))}</text>`; });
   const q15 = 15 * 60000;
