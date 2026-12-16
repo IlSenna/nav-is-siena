@@ -777,7 +777,7 @@
 
 <script>
 const API_URL = "https://script.google.com/macros/s/AKfycbxWMhCq9DlfD1IRCIxbSjiWSLGDf1G-vuB1WzhbcPwiWttKx8CZ93hOXq17r8Eb_n01ng/exec";
-const APP_VERSION = "1.30.0";
+const APP_VERSION = "1.30.1";
 
 /* ---------- utilità ---------- */
 const $ = s => document.querySelector(s);
@@ -1710,7 +1710,7 @@ function livePos(t, now){
   let dep = a.t;                                               // partenza dalla fermata
   if (t.stSrv) dep = Math.max(a.t + Math.min(DWELL, (b.t - a.t) / 3), D + 30000);
   if (now < dep){ t.stopped = true; t.last = a.n; t.next = b.n; t.eta = b.t; return a.i; }   // ancora in stazione
-  t.stopped = false; t.last = a.n; t.next = b.n; t.eta = b.t;
+  t.stopped = false; t.last = a.n; t.next = b.n; t.eta = b.t; t.sa = a.i; t.sb = b.i;   // sa/sb: tratta percorsa adesso
   const f = Math.max(0, Math.min(HOLD_MAX, (now - dep) / Math.max(60000, b.t - dep)));
   return a.i + (b.i - a.i) * f;
 }
@@ -1734,6 +1734,7 @@ function animTrains(){   // ogni secondo: sposta le frecce secondo gli orari
     const g = livePos(t, now); if (typeof g !== 'number') return;
     if (typeof t.pos !== 'number'){ t.pos = g; ch = true; return; }
     const df = g - t.pos; if (Math.abs(df) <= 0.0005) return;
+    if (!t.stopped && typeof t.sa === 'number' && t.pos >= Math.min(t.sa, t.sb) - 1e-6 && t.pos <= Math.max(t.sa, t.sb) + 1e-6 && df * (t.sb > t.sa ? 1 : -1) < 0) return;   // dentro la stessa tratta il treno non arretra (una stima che slitta lo ferma, non lo riporta indietro)
     t.pos = Math.abs(df) < 0.02 ? g : t.pos + df * 0.3; ch = true;   // piccoli scarti subito, grandi correzioni a piccoli passi (niente salti)
   });
   if (fsMode === 'graph' && $('#fs')){ if (now - gAt >= 5000){ try{ const m = $('#fs .fs-map'); if (m) paintFsMap(m); }catch(e){} } return; }
@@ -1796,7 +1797,7 @@ function tsParts(x){
     if (i === cur && cur < n - 1 && !still){   // freccetta solo quando il treno e' nella tratta
       const nx = S[cur + 1];
       const mins = Math.max(0, Math.round(((nx.t || now) - now) / 60000));
-      rows += `<div class="r mv" style="--ut:${lc};--lt:var(--ts-rail)"><div class="tm"></div><div class="rl"><b class="ar"></b></div><div class="nm mt">${'tra ' + mins + ' min a ' + esc(prettyStn(nx.n))}</div><div class="bn"></div></div>`;
+      rows += `<div class="r mv" style="--ut:${lc};--lt:var(--ts-rail)"><div class="tm"></div><div class="rl"><b class="ar"></b></div><div class="nm mt">${(mins <= 0 ? 'In arrivo a ' : 'tra ' + mins + ' min a ') + esc(prettyStn(nx.n))}</div><div class="bn"></div></div>`;
     }
   });
   const dl = x.delay || 0, cc = stat(dl), first = S[0], last = S[n - 1], nxt = S[Math.min(cur + 1, n - 1)];
