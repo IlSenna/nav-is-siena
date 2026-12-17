@@ -795,7 +795,9 @@
 
 <script>
 const API_URL = "https://script.google.com/macros/s/AKfycbxWMhCq9DlfD1IRCIxbSjiWSLGDf1G-vuB1WzhbcPwiWttKx8CZ93hOXq17r8Eb_n01ng/exec";
-const APP_VERSION = "1.34.1";
+const APP_VERSION = "1.34.2";
+let APK_VER = '';   // versione dell'APK Android (versionName di build.gradle); vuota nel browser
+setTimeout(() => { try{ const P = window.Capacitor && window.Capacitor.Plugins; if (P && P.App && P.App.getInfo) P.App.getInfo().then(i => { APK_VER = (i && i.version) || ''; document.querySelectorAll('.apk-ver').forEach(e => { e.textContent = APK_VER || 'web'; }); }).catch(() => {}); }catch(e){} }, 400);
 
 /* ---------- utilità ---------- */
 const $ = s => document.querySelector(s);
@@ -1481,7 +1483,7 @@ function renderSettings(){
       <button class="item" data-set="clr-cache">${ic('wifioff')}<span class="grow">Svuota dati offline<small>${Object.keys(cache).length} ricerche salvate</small></span></button>
       <button class="item danger" data-set="clr-favs">${ic('trash')}<span class="grow">Cancella preferiti<small>${favs.length} elementi</small></span></button>
     </div>
-    <div class="about"><img src="logo-mark.png" alt=""><br>NAV <span class="is">IS</span> Siena · v${APP_VERSION}</div>`;
+    <div class="about"><img src="logo-mark.png" alt=""><br>NAV <span class="is">IS</span> Siena<br>V base APP <span class="apk-ver">${esc(APK_VER || 'web')}</span><br>Upgrade Page ${APP_VERSION}</div>`;
 }
 function shareLegacy(list){
   if (needAutore()) return;
