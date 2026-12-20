@@ -223,7 +223,12 @@
   #fs{--g-ok:var(--ok);--g-rd:#FF5C7A;--g-x:#FFB020}
   html[data-theme=light] #fs{--g-rd:#D6264A;--g-x:#D9890A}
   .fs-h .fs-mode{flex:none;height:24px;padding:0 10px;border-radius:10px;font-size:12px;font-weight:800;white-space:nowrap;background:rgba(224,101,63,.16);color:var(--accent-2)}
-  #fs.gmode .fs-lines [data-fsl=""]{display:none}
+  .fs-cross .gl{font-style:normal;font-weight:800;color:var(--c);margin-right:5px}
+  #fs.gall .fs-body{display:flex;flex-direction:column;overflow:hidden;padding-bottom:6px}
+  #fs.gall .fs-lines{flex:none}
+  #fs.gall .fs-cross,#fs.gall .fs-tick,#fs.gall .fs-sum,#fs.gall .fs-note{display:none}
+  #fs.gall .fs-map{flex:1;min-height:0;position:relative;overflow:hidden}
+  #fs.gall .fs-map svg{position:absolute;inset:0;width:100%;height:100%;max-height:none}
   .fs-h .fs-shr{flex:none;display:flex;align-items:center;justify-content:center;width:30px;height:24px;padding:0;border-radius:10px;background:rgba(224,101,63,.16);color:var(--accent-2)}
   .fs-shr .ic{width:16px;height:16px}
   #fs:not(.gmode) .fs-shr{display:none}
@@ -795,7 +800,7 @@
 
 <script>
 const API_URL = "https://script.google.com/macros/s/AKfycbxWMhCq9DlfD1IRCIxbSjiWSLGDf1G-vuB1WzhbcPwiWttKx8CZ93hOXq17r8Eb_n01ng/exec";
-const APP_VERSION = "1.34.2";
+const APP_VERSION = "1.35.2";
 let APK_VER = '';   // versione dell'APK Android (versionName di build.gradle); vuota nel browser
 setTimeout(() => { try{ const P = window.Capacitor && window.Capacitor.Plugins; if (P && P.App && P.App.getInfo) P.App.getInfo().then(i => { APK_VER = (i && i.version) || ''; document.querySelectorAll('.apk-ver').forEach(e => { e.textContent = APK_VER || 'web'; }); }).catch(() => {}); }catch(e){} }, 400);
 
@@ -2116,56 +2121,80 @@ function gCross(items, L, now){   // incroci tra treni in verso opposto: in staz
   }
   return out.sort((u, v) => u.tm - v.tm);
 }
-function gGraph(lineId){
-  const L = lineById(lineId), now = Date.now(), W = G.W, n = L.st.length, pw = W - G.LM - G.RM;
-  const H = G.TOP + (n - 1) * G.RH + 16, t0 = now - G.PAST * 60000, span = (G.PAST + G.FUT) * 60000;
-  const flip = lineId === 'empoli', X = tm => G.LM + (tm - t0) / span * pw, Y = x => G.TOP + (flip ? n - 1 - x : x) * G.RH, f = v => v.toFixed(1);   // Siena - Empoli invertita: Empoli in alto, Siena in basso
+const gDp = t => { const d = Math.round(t.delay || 0); return d >= 1 ? ' +' + d + '′' : ''; };
+const gDl = t => { const d = Math.round(t.delay || 0); return d >= 1 ? ` <em>+${d}′</em>` : ''; };
+const gPlaceTxt = (c, L) => c.near >= 0 ? prettyStn(L.st[c.near]) : 'in linea tra ' + prettyStn(L.st[Math.floor(c.x)]) + ' e ' + prettyStn(L.st[Math.ceil(c.x)]);
+const gRowTxt = (c, L, pre) => (pre ? pre + ' · ' : '') + hhmm(c.tm) + '   ' + gPlaceTxt(c, L) + (c.wait ? ' (' + c.wait.t.label + ' attende ' + c.wait.min + '′)' : '') + '   ·   ' + c.a.label + gDp(c.a) + ' ⇄ ' + c.b.label + gDp(c.b);
+const gShort = id => id.charAt(0).toUpperCase() + id.slice(1);
+function gxRow(c, L, gi, tag){   // riga dell'elenco incroci (gi = indice dell'incrocio, per la selezione; tag = nome della linea nella vista di tutte)
+  const place = esc(gPlaceTxt(c, L)), wt = c.wait ? `<small>${esc(c.wait.t.label)} attende ${c.wait.min}′</small>` : '', end = esc(prettyStn(L.st[L.st.length - 1])), v = t => t.dir > 0 ? 'verso ' + end : 'verso Siena';
+  return `<div class="gx${gi === gSel ? ' sel' : ''}" data-gx="${gi}"><b>${hhmm(c.tm)}</b><span>${tag ? `<i class="gl" style="--c:${L.color}">${tag}</i>` : ''}${place}${wt}</span><span>${esc(c.a.label)}${gDl(c.a)} ⇄ ${esc(c.b.label)}${gDl(c.b)}<small>${v(c.a)} · ${v(c.b)}</small></span></div>`;
+}
+function gGraph(lineId, o){   // o (facoltativo, vista di tutte le linee): rh = altezza riga, off = scostamento indici incroci, uid = suffisso id, title = titolo, w = larghezza, lm = margine sinistro, top = testata, fz = scala dei testi
+  o = o || {}; const RH = o.rh || G.RH, off = o.off || 0, uid = o.uid || '', LM = o.lm || G.LM, TOP = o.top || G.TOP, fz = o.fz || 1;
+  const L = lineById(lineId), now = Date.now(), W = o.w || G.W, n = L.st.length, pw = W - LM - G.RM;
+  const H = TOP + (n - 1) * RH + 16, t0 = now - G.PAST * 60000, span = (G.PAST + G.FUT) * 60000;
+  const flip = lineId === 'empoli', X = tm => LM + (tm - t0) / span * pw, Y = x => TOP + (flip ? n - 1 - x : x) * RH, f = v => v.toFixed(1);   // Siena - Empoli invertita: Empoli in alto, Siena in basso
   const items = [], T = (trainData && trainData.trains) || [];
   T.forEach((t, i) => { if (t.line !== lineId) return; const q = gPath(t, L, now); if (q) items.push({ t, i, pts: q.pts, nPast: q.nPast }); });
-  gResolve(items, L, now, false, gPlanned(items, L, now)); const cr = gCross(items, L, now), sel = cr[gSel] || null;
-  let h = `<defs><clipPath id="gclip"><rect x="${G.LM}" y="${G.TOP - 8}" width="${pw}" height="${H - G.TOP + 8}"/></clipPath></defs>`;
-  L.st.forEach((nm, i) => { h += `<line x1="${G.LM}" x2="${W - G.RM}" y1="${Y(i)}" y2="${Y(i)}" stroke="var(--line)" stroke-width="1"/><text data-fsstn="${lineId}:${i}" x="${G.LM - 6}" y="${Y(i) + 3.5}" text-anchor="end" font-size="10.5" style="fill:var(--muted);font-weight:600;cursor:pointer">${esc(fsShort(nm))}</text>`; });
+  gResolve(items, L, now, false, gPlanned(items, L, now)); const cr = gCross(items, L, now), sel = cr[gSel - off] || null;
+  let h = `<defs><clipPath id="gclip${uid}"><rect x="${LM}" y="${TOP - 8}" width="${pw}" height="${H - TOP + 8}"/></clipPath></defs>`;
+  if (o.title) h += `<text x="6" y="${TOP - 13}" font-size="${(10.5 * fz).toFixed(1)}" style="fill:${L.color};font-weight:800">${esc(L.name)}</text>`;
+  L.st.forEach((nm, i) => { h += `<line x1="${LM}" x2="${W - G.RM}" y1="${Y(i)}" y2="${Y(i)}" stroke="var(--line)" stroke-width="1"/><text data-fsstn="${lineId}:${i}" x="${LM - 6}" y="${Y(i) + 3.5}" text-anchor="end" font-size="${(10.5 * fz).toFixed(1)}" style="fill:var(--muted);font-weight:600;cursor:pointer">${esc(fsShort(nm))}</text>`; });
   const q15 = 15 * 60000;
   for (let tm = Math.ceil(t0 / q15) * q15; tm <= t0 + span; tm += q15){
     const x = X(tm), hr = new Date(tm).getMinutes() === 0;
-    h += `<line x1="${f(x)}" x2="${f(x)}" y1="${G.TOP - 8}" y2="${H - 12}" stroke="var(--line)" stroke-width="${hr ? 1.1 : .6}"${hr ? '' : ' stroke-dasharray="2 3"'}/><text x="${f(x)}" y="${G.TOP - 13}" text-anchor="middle" font-size="9.5" style="fill:var(--muted);font-variant-numeric:tabular-nums">${hhmm(tm)}</text>`;
+    h += `<line x1="${f(x)}" x2="${f(x)}" y1="${TOP - 8}" y2="${H - 12}" stroke="var(--line)" stroke-width="${hr ? 1.1 : .6}"${hr ? '' : ' stroke-dasharray="2 3"'}/><text x="${f(x)}" y="${TOP - 13}" text-anchor="middle" font-size="${(9.5 * fz).toFixed(1)}" style="fill:var(--muted);font-variant-numeric:tabular-nums">${hhmm(tm)}</text>`;
   }
   const xn = X(now);
-  h += `<line x1="${f(xn)}" x2="${f(xn)}" y1="${G.TOP - 8}" y2="${H - 12}" stroke="var(--accent)" stroke-width="1.4" stroke-dasharray="4 3"/><text x="${f(xn)}" y="${H - 2}" text-anchor="middle" font-size="9.5" style="fill:var(--accent);font-weight:800">ora</text>`;
+  h += `<line x1="${f(xn)}" x2="${f(xn)}" y1="${TOP - 8}" y2="${H - 12}" stroke="var(--accent)" stroke-width="1.4" stroke-dasharray="4 3"/><text x="${f(xn)}" y="${H - 2}" text-anchor="middle" font-size="${(9.5 * fz).toFixed(1)}" style="fill:var(--accent);font-weight:800">ora</text>`;
   const path = ps => ps.map((q, k) => (k ? 'L' : 'M') + f(X(q.tm)) + ',' + f(Y(q.x))).join('');
   items.forEach(it => {
     const col = it.t.delay >= 5 ? 'var(--g-rd)' : 'var(--g-ok)', hl = sel && (sel.a === it.t || sel.b === it.t), dim = sel && !hl;
     const past = it.pts.slice(0, it.nPast), fut = it.pts.slice(Math.max(it.nPast - 1, 0));
-    h += `<g data-train="${it.i}" clip-path="url(#gclip)" style="cursor:pointer"${dim ? ' opacity=".3"' : ''}><path d="${path(it.pts)}" fill="none" stroke="transparent" stroke-width="14"/>`
+    h += `<g data-train="${it.i}" clip-path="url(#gclip${uid})" style="cursor:pointer"${dim ? ' opacity=".3"' : ''}><path d="${path(it.pts)}" fill="none" stroke="transparent" stroke-width="14"/>`
       + (past.length > 1 ? `<path d="${path(past)}" fill="none" stroke="${col}" stroke-width="${hl ? 3.6 : 2.4}" stroke-linejoin="round" stroke-linecap="round"/>` : '')
       + (fut.length > 1 ? `<path d="${path(fut)}" fill="none" stroke="${col}" stroke-width="${hl ? 3 : 2}" stroke-dasharray="5 3.5" stroke-linejoin="round"/>` : '');
     const li = it.nPast > 0 && it.nPast < it.pts.length && it.pts[it.nPast - 1].tm === now ? it.nPast - 1 : -1;   // punto «adesso»
     const lp = li >= 0 ? it.pts[li] : (it.pts.find(q => q.tm >= t0 && q.tm <= t0 + span) || null);
     let lab = '';
-    if (lp){ const lx = X(lp.tm), ly = Y(lp.x); h += (li >= 0 ? `<circle cx="${f(lx)}" cy="${f(ly)}" r="3.6" fill="${col}" stroke="var(--bg)" stroke-width="1.6"/>` : ''); lab = `<text x="${f(lx + 6)}" y="${f((flip ? n - 1 - lp.x : lp.x) < 0.7 ? ly + 13 : ly - 5)}" font-size="9.5" pointer-events="none"${dim ? ' opacity=".3"' : ''} style="fill:var(--text);font-weight:800;paint-order:stroke;stroke:var(--bg);stroke-width:2.5px">${esc(String(it.t.num))}</text>`; }
+    if (lp){ const lx = X(lp.tm), ly = Y(lp.x); h += (li >= 0 ? `<circle cx="${f(lx)}" cy="${f(ly)}" r="3.6" fill="${col}" stroke="var(--bg)" stroke-width="1.6"/>` : ''); lab = `<text x="${f(lx + 6)}" y="${f((flip ? n - 1 - lp.x : lp.x) < 0.7 ? ly + 13 : ly - 5)}" font-size="${(9.5 * fz).toFixed(1)}" pointer-events="none"${dim ? ' opacity=".3"' : ''} style="fill:var(--text);font-weight:800;paint-order:stroke;stroke:var(--bg);stroke-width:2.5px">${esc(String(it.t.num))}</text>`; }
     h += '</g>' + lab;
   });
   cr.forEach((c, k) => {
-    const x = X(c.tm); if (x < G.LM || x > W - G.RM) return; const y = Y(c.x);
-    h += `<g data-gx="${k}" style="cursor:pointer"><circle cx="${f(x)}" cy="${f(y)}" r="11" fill="transparent"/><circle cx="${f(x)}" cy="${f(y)}" r="${k === gSel ? 6.5 : 5}" fill="${k === gSel ? 'var(--g-x)' : 'var(--bg)'}" stroke="var(--g-x)" stroke-width="2.2"/></g>`;
+    const x = X(c.tm); if (x < LM || x > W - G.RM) return; const y = Y(c.x);
+    h += `<g data-gx="${off + k}" style="cursor:pointer"><circle cx="${f(x)}" cy="${f(y)}" r="11" fill="transparent"/><circle cx="${f(x)}" cy="${f(y)}" r="${off + k === gSel ? 6.5 : 5}" fill="${off + k === gSel ? 'var(--g-x)' : 'var(--bg)'}" stroke="var(--g-x)" stroke-width="2.2"/></g>`;
   });
-  const dp = t => { const d = Math.round(t.delay || 0); return d >= 1 ? ' +' + d + '′' : ''; };
-  const gRow = c => hhmm(c.tm) + '   ' + (c.near >= 0 ? prettyStn(L.st[c.near]) : 'in linea tra ' + prettyStn(L.st[Math.floor(c.x)]) + ' e ' + prettyStn(L.st[Math.ceil(c.x)])) + (c.wait ? ' (' + c.wait.t.label + ' attende ' + c.wait.min + '′)' : '') + '   ·   ' + c.a.label + dp(c.a) + ' ⇄ ' + c.b.label + dp(c.b);
-  const dl = t => { const d = Math.round(t.delay || 0); return d >= 1 ? ` <em>+${d}′</em>` : ''; };
   const list = !cr.length ? `<div class="gx-n">Nessun incrocio previsto su ${esc(L.name)} nelle prossime 3 ore.</div>`
-    : `<div class="gx-h">Incroci previsti · ${esc(L.name)}</div>` + cr.slice(0, 10).map((c, k) => {
-      const place = c.near >= 0 ? esc(prettyStn(L.st[c.near])) : 'in linea tra ' + esc(prettyStn(L.st[Math.floor(c.x)])) + ' e ' + esc(prettyStn(L.st[Math.ceil(c.x)])), wt = c.wait ? `<small>${esc(c.wait.t.label)} attende ${c.wait.min}′</small>` : '';
-      return `<div class="gx${k === gSel ? ' sel' : ''}" data-gx="${k}"><b>${hhmm(c.tm)}</b><span>${place}${wt}</span><span>${esc(c.a.label)}${dl(c.a)} ⇄ ${esc(c.b.label)}${dl(c.b)}<small>${c.a.dir > 0 ? 'verso ' + esc(prettyStn(L.st[L.st.length - 1])) : 'verso Siena'} · ${c.b.dir > 0 ? 'verso ' + esc(prettyStn(L.st[L.st.length - 1])) : 'verso Siena'}</small></span></div>`; }).join('');
-  return { svg: `<svg viewBox="0 0 ${W} ${f(H)}" role="group" aria-label="Grafico orario ${esc(L.name)}">${h}</svg>`, list, rows: cr.slice(0, 10).map(gRow) };
+    : `<div class="gx-h">Incroci previsti · ${esc(L.name)}</div>` + cr.slice(0, 10).map((c, k) => gxRow(c, L, off + k, '')).join('');
+  return { svg: `<svg viewBox="0 0 ${W} ${f(H)}" role="group" aria-label="Grafico orario ${esc(L.name)}">${h}</svg>`, h, H, cr, L, list, rows: cr.slice(0, 10).map(c => gRowTxt(c, L)) };
 }
+const G_ORDER = ['empoli', 'chiusi', 'grosseto'];
+function gAll(box){   // le tre linee impilate (stesso asse dell'ora), ognuna con il proprio orientamento delle stazioni; con box {w,h} riempie la zona indicata
+  const fit = !!(box && box.w > 200 && box.h > 120), o = fit ? { rh: 13, top: 22, fz: 1.25, lm: 112 } : { rh: 16 };
+  const tot = G_ORDER.reduce((t, id) => t + (o.top || G.TOP) + (lineById(id).st.length - 1) * o.rh + 16, 0) + (G_ORDER.length - 1) * 4;
+  const W = fit ? Math.max(760, Math.round(tot * box.w / box.h)) : G.W;
+  let y = 0, off = 0, h = ''; const all = [];
+  G_ORDER.forEach(id => {
+    const g = gGraph(id, Object.assign({ off, uid: '-' + id, title: true, w: W }, o));
+    h += `<g transform="translate(0 ${y.toFixed(1)})">${g.h}</g>`;
+    g.cr.forEach((c, k) => all.push({ c, L: g.L, id, gi: off + k }));
+    y += g.H + 4; off += g.cr.length;
+  });
+  all.sort((u, v) => u.c.tm - v.c.tm);
+  const list = !all.length ? '<div class="gx-n">Nessun incrocio previsto sulle tre linee nelle prossime 3 ore.</div>'
+    : '<div class="gx-h">Incroci previsti · tutte le linee</div>' + all.slice(0, 14).map(a => gxRow(a.c, a.L, a.gi, gShort(a.id))).join('');
+  return { svg: `<svg viewBox="0 0 ${W} ${(y - 4).toFixed(1)}" preserveAspectRatio="xMidYMid meet" role="group" aria-label="Grafico orario di tutte le linee">${h}</svg>`, list, rows: all.slice(0, 14).map(a => gRowTxt(a.c, a.L, gShort(a.id))) };
+}
+const gGraphAny = (lid, box) => lid === 'all' ? gAll(box) : gGraph(lid);
 const gBusiest = () => { const T = (trainData && trainData.trains) || [], c = { chiusi: 0, empoli: 0, grosseto: 0 }; T.forEach(t => { if (c[t.line] !== undefined) c[t.line]++; }); return Object.keys(c).sort((a, b) => c[b] - c[a])[0]; };
 /* ---------- condividi il grafico orario come immagine PNG ---------- */
 function gBlob(){   // grafico + elenco incroci disegnati su un'immagine (le variabili CSS del tema vengono sostituite coi loro valori)
   return new Promise((ok, ko) => {
-    setTimeout(() => ko(new Error('timeout')), 8000);   // se l'immagine non si carica non resta in attesa
-    const lid = gLine || 'chiusi', L = lineById(lid), sv = gSel; gSel = -1; let g; try{ g = gGraph(lid); } finally { gSel = sv; }   // senza evidenziazioni
+    setTimeout(() => ko(new Error('timeout')), 5000);   // se l'immagine non si carica non resta in attesa
+    const lid = gLine || 'chiusi', L = lid === 'all' ? { name: 'tutte le linee' } : lineById(lid), sv = gSel; gSel = -1; let g; try{ g = gGraphAny(lid); } finally { gSel = sv; }   // senza evidenziazioni
     const cs = getComputedStyle($('#fs') || document.body), v = n => cs.getPropertyValue(n).trim(), vb = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(g.svg); if (!vb) return ko(new Error('svg'));
-    const W = +vb[1], H = +vb[2], S = 2, font = cs.fontFamily || 'sans-serif';
+    const W = +vb[1], H = +vb[2], S = 1.5, font = cs.fontFamily || 'sans-serif';
     const svg = g.svg.replace(/var\((--[\w-]+)\)/g, (m, n) => v(n) || '#888').replace('<svg ', `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" font-family="${font.replace(/"/g, "'")}" `);
     const img = new Image();
     img.onerror = () => ko(new Error('img'));
@@ -2197,7 +2226,7 @@ function gShowImg(blob, name){   // ultima risorsa (es. WebView senza condivisio
   document.body.appendChild(d);
 }
 function gText(lid){   // versione testuale del grafico: titolo + elenco incroci
-  const L = lineById(lid), sv = gSel; gSel = -1; let g; try{ g = gGraph(lid); } finally { gSel = sv; }
+  const L = lid === 'all' ? { name: 'tutte le linee' } : lineById(lid), sv = gSel; gSel = -1; let g; try{ g = gGraphAny(lid); } finally { gSel = sv; }
   const when = new Date().toLocaleString('it-IT', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   return ['Grafico orario · ' + L.name + ' (' + when + ')', '', g.rows.length ? 'Incroci previsti:' : 'Nessun incrocio previsto nelle prossime 3 ore.'].concat(g.rows).join('\n');
 }
@@ -2209,28 +2238,52 @@ function gShareMenu(txt, title, blob, name){   // senza condivisione nativa dei 
     <a class="tg" href="${escA('https://t.me/share/url?url=' + e(' ') + '&text=' + e(txt))}" target="_blank" rel="noopener">${ic('telegram')}Telegram</a>
     <a class="ml" href="${escA('mailto:?subject=' + e(title) + '&body=' + e(txt))}">${ic('mail')}Email</a>
     <button type="button" class="ot" data-gs="copy">${ic('copy')}Copia testo</button>
-    ${blob ? `<button type="button" class="ot" data-gs="img">${ic('note')}Mostra immagine</button>` : ''}
+    <button type="button" class="ot" data-gs="img">${ic('note')}Mostra immagine</button>
   </div><button type="button" class="gs-x" data-gs="close">Chiudi</button></div>`;
   d.querySelector('.gs-p').textContent = txt;
-  d.addEventListener('click', ev => {
+  d.addEventListener('click', async ev => {
     const bt = ev.target.closest('[data-gs]');
-    if (bt){ const k = bt.dataset.gs; if (k === 'copy') copyText(txt); else if (k === 'img'){ d.remove(); gShowImg(blob, name); } else d.remove(); return; }
+    if (bt){
+      const k = bt.dataset.gs;
+      if (k === 'copy') copyText(txt);
+      else if (k === 'img'){ try{ if (!blob){ toast('Preparo l\'immagine…'); blob = await gBlob(); } d.remove(); gShowImg(blob, name); }catch(er){ toast('Impossibile creare l\'immagine'); } }   // l'immagine si crea solo se serve
+      else d.remove();
+      return;
+    }
     if (ev.target === d) d.remove();
   });
   document.body.appendChild(d);
 }
+let gBusy = false;
 async function gShare(){
-  const lid = gLine || 'chiusi', L = lineById(lid), name = `grafico-orario-${lid}-${hhmm(Date.now()).replace(':', '')}.png`, title = 'Grafico orario ' + L.name;
-  let blob = null; try{ blob = await gBlob(); }catch(e){}
-  if (blob){
-    try{ const f = new File([blob], name, { type: 'image/png' }); if (navigator.canShare && navigator.canShare({ files: [f] })){ await navigator.share({ files: [f], title }); return; } }catch(e){ if (e && e.name === 'AbortError') return; }   // condivisione del browser
-    try{ const P = window.Capacitor && window.Capacitor.Plugins; if (P && P.Filesystem && P.Share){ const r = await P.Filesystem.writeFile({ path: name, data: await gB64(blob), directory: 'CACHE' }); await P.Share.share({ title, files: [r.uri] }); return; } }catch(e){ if (/cancel/i.test(String(e && (e.message || e)))) return; }   // app Android con plugin Share + Filesystem
-  }
-  gShareMenu(gText(lid), title, blob, name);
+  if (gBusy) return; gBusy = true;
+  const lid = gLine || 'chiusi', L = lid === 'all' ? { name: 'tutte le linee' } : lineById(lid), name = `grafico-orario-${lid}-${hhmm(Date.now()).replace(':', '')}.png`, title = 'Grafico orario ' + L.name;
+  try{
+    const P = window.Capacitor && window.Capacitor.Plugins, plug = !!(P && P.Filesystem && P.Share);
+    let web = false; try{ web = !!(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.png', { type: 'image/png' })] })); }catch(e){}
+    if (!plug && !web){ gBusy = false; gShareMenu(gText(lid), title, null, name); return; }   // nessuna condivisione di file: subito il menu col testo, senza creare l'immagine
+    toast('Preparo l\'immagine…');
+    const t0 = performance.now(); let blob = null; try{ blob = await gBlob(); }catch(e){}
+    const t1 = performance.now();
+    if (blob){
+      if (web){
+        try{ const f = new File([blob], name, { type: 'image/png' }); gBusy = false; await navigator.share({ files: [f], title }); return; }catch(e){ if (e && e.name === 'AbortError') return; }   // condivisione del browser
+      }
+      if (plug){
+        try{
+          const b64 = await gB64(blob), t2 = performance.now(); gBusy = false;
+          const r = await P.Filesystem.writeFile({ path: name, data: b64, directory: 'CACHE' }), t3 = performance.now();
+          if (t3 - t0 > 3000) toast(`Lenta: immagine ${((t1 - t0) / 1000).toFixed(1)} s, file ${((t3 - t2) / 1000).toFixed(1)} s`);   // diagnostica: compare solo se la preparazione supera 3 secondi
+          await P.Share.share({ title, files: [r.uri] }); return;
+        }catch(e){ if (/cancel/i.test(String(e && (e.message || e)))) return; }   // app Android con plugin Share + Filesystem
+      }
+    }
+    gBusy = false; gShareMenu(gText(lid), title, blob, name);
+  } finally { gBusy = false; }
 }
 function paintFsMap(m){
   const fs = $('#fs'), cx = fs && fs.querySelector('.fs-cross');
-  if (fsMode === 'graph'){ const g = gGraph(gLine || 'chiusi'); m.innerHTML = g.svg; if (cx){ cx.hidden = false; cx.innerHTML = g.list; } gAt = Date.now(); return; }
+  if (fsMode === 'graph'){ const g = gGraphAny(gLine || 'chiusi', { w: m.clientWidth, h: m.clientHeight }), st = m.scrollTop; m.innerHTML = g.svg; m.scrollTop = st; if (cx){ cx.hidden = false; cx.innerHTML = g.list; } gAt = Date.now(); return; }
   if (cx){ cx.hidden = true; cx.innerHTML = ''; }
   m.innerHTML = fsLine ? fsZoomSvg(fsLine) : fsSvg(); if (!fsLine) fitFsMap(m.querySelector('svg'));
 }
@@ -2316,7 +2369,7 @@ function fsZoomSvg(id){
 function drawFs(){
   const el = $('#fs'); if (!el) return;
   const T = (trainData && trainData.trains) || [];
-  const lf = fsMode === 'graph' ? (gLine || 'chiusi') : fsLine;
+  const lf = fsMode === 'graph' ? (gLine === 'all' ? null : (gLine || 'chiusi')) : fsLine;
   const rows = T.map((t, i) => [t, i]).filter(([t]) => !lf || t.line === lf).sort((a, b) => a[0].line.localeCompare(b[0].line) || a[0].pos - b[0].pos).map(([t, i]) => {
     const L = lineById(t.line), dest = prettyStn(t.dest) || (t.dir > 0 ? (L.st ? L.st[L.st.length - 1] : '') : 'Siena');
     const tr = t.stopped ? '<b>Ferma</b> a ' + esc(prettyStn(t.last)) : esc(prettyStn(t.last)) + ' → <b>' + esc(prettyStn(t.next)) + '</b>';
@@ -2325,13 +2378,14 @@ function drawFs(){
       <span>${tr}${t.dz && t.dz.m >= 2 ? '<small class="dzs">' + dzTxt(t.dz) + '</small>' : ''}${t.mot ? '<small class="dzs">' + esc(t.mot) + '</small>' : ''}</span>
       <span class="fp">${t.stopped ? (t.plat ? 'bin. ' + esc(t.plat) : '') : (t.platNext ? 'bin. ' + esc(t.platNext) : '')}</span>
       <span class="dl${t.delay >= 5 ? ' late' : ''}">${delTxt(t.delay)}</span></div>`; }).join('');
+  el.classList.toggle('gmode', fsMode === 'graph'); el.classList.toggle('gall', fsMode === 'graph' && gLine === 'all');
   paintFsMap(el.querySelector('.fs-map'));
   el.querySelector('.fs-sum').innerHTML = (rows ? `<div class="fr fh"><span>Treno</span><span>Linea</span><span>Direzione</span><span>Tratta</span><span>Binario</span><span>Ritardo</span></div>` + rows
     : (!trainErr && !trainData ? trainsLoading() : `<div class="none" style="padding:10px 4px">${trainErr ? esc(trainErr) : 'Nessun treno in circolazione ' + (lf ? 'su ' + lineById(lf).name : 'sulle tre linee') + ' in questo momento.'}</div>`));
   el.querySelector('.fs-when').textContent = '';   // niente «agg. hh:mm» nella testata
   const shown = lf ? T.filter(t => t.line === lf).length : T.length;
   el.querySelector('.fs-n').textContent = trainData ? (lf ? shown + ' di ' + T.length : String(T.length)) : '';
-  el.classList.toggle('gmode', fsMode === 'graph'); const mb = el.querySelector('.fs-mode'); if (mb) mb.textContent = fsMode === 'graph' ? 'Schema' : 'Grafico orario';
+  el.classList.toggle('gmode', fsMode === 'graph'); el.classList.toggle('gall', fsMode === 'graph' && gLine === 'all'); const mb = el.querySelector('.fs-mode'); if (mb) mb.textContent = fsMode === 'graph' ? 'Schema' : 'Grafico orario';
   el.querySelectorAll('[data-fsl]').forEach(b => { const v = b.dataset.fsl || null; b.classList.toggle('sel', v === lf); b.setAttribute('aria-pressed', v === lf); const em = b.querySelector('em'); if (em) em.textContent = trainData ? String(v ? T.filter(t => t.line === v).length : T.length) : ''; });
   fsCountdown(); fsClock(); renderStnBoard();
 }
@@ -2346,6 +2400,7 @@ function fsLayout(){
   const w = innerWidth, h = innerHeight, sb = statusBarH();
   if (h > w){ el.classList.add('rot'); el.style.width = h + 'px'; el.style.height = w + 'px'; el.style.transform = 'rotate(90deg) translateY(-100%)'; el.style.paddingTop = ''; el.style.paddingLeft = sb + 'px'; }   // telefono in verticale: ruoto la vista di 90 gradi (il lato alto del telefono diventa il sinistro)
   else { el.classList.remove('rot'); el.style.width = w + 'px'; el.style.height = h + 'px'; el.style.transform = 'none'; el.style.paddingLeft = ''; el.style.paddingTop = sb + 'px'; }   // orizzontale: la testata parte sotto la barra di stato
+  if (fsMode === 'graph' && gLine === 'all'){ const m = $('#fs .fs-map'); if (m) paintFsMap(m); }   // vista di tutte le linee: si adatta alla nuova dimensione
 }
 /* schermo sempre acceso finché è aperta la vista orizzontale dei treni */
 let wakeLock = null;
@@ -2569,11 +2624,11 @@ document.addEventListener('click', e => {
   if (t.closest('[data-stb-close]')){ stnBoard = null; renderStnBoard(); return; }
   if (t.closest('[data-fs-share]')){ haptic(8); gShare(); return; }   // condividi il grafico come immagine
   const fm = t.closest('[data-fs-mode]');
-  if (fm){ fsMode = fsMode === 'graph' ? 'map' : 'graph'; if (fsMode === 'graph' && !gLine) gLine = fsLine || gBusiest(); gSel = -1; stnBoard = null; renderStnBoard(); haptic(8); drawFs(); return; }   // schema <-> grafico orario
+  if (fm){ fsMode = fsMode === 'graph' ? 'map' : 'graph'; if (fsMode === 'graph' && !gLine) gLine = fsLine || 'all'; gSel = -1; stnBoard = null; renderStnBoard(); haptic(8); drawFs(); return; }   // schema <-> grafico orario
   const gx = t.closest('[data-gx]');
   if (gx){ const k = +gx.dataset.gx; gSel = gSel === k ? -1 : k; haptic(6); const m = $('#fs .fs-map'); if (m) paintFsMap(m); return; }   // incrocio: evidenzia i due treni
   const fl = t.closest('[data-fsl],[data-fsline]');
-  if (fl && fsMode === 'graph' && fl.dataset.fsl !== undefined){ if (fl.dataset.fsl){ gLine = fl.dataset.fsl; gSel = -1; } haptic(8); drawFs(); return; }   // nel grafico la linea si sceglie e non si deseleziona
+  if (fl && fsMode === 'graph' && fl.dataset.fsl !== undefined){ gLine = fl.dataset.fsl || 'all'; gSel = -1; haptic(8); drawFs(); return; }   // nel grafico la linea si sceglie e non si deseleziona
   if (fl){ const v = fl.dataset.fsl !== undefined ? (fl.dataset.fsl || null) : fl.dataset.fsline; fsLine = (v && fsLine === v) ? null : v; haptic(8); drawFs(); return; }   // scegli la linea (tocca di nuovo per tornare a tutte)
   if (t.closest('[data-fs-close]')){ closeFs(); return; }
   if (t.closest('[data-ts-close]')){ closeTrainSheet(); return; }
