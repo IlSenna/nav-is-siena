@@ -800,7 +800,7 @@
 
 <script>
 const API_URL = "https://script.google.com/macros/s/AKfycbxWMhCq9DlfD1IRCIxbSjiWSLGDf1G-vuB1WzhbcPwiWttKx8CZ93hOXq17r8Eb_n01ng/exec";
-const APP_VERSION = "1.35.2";
+const APP_VERSION = "1.35.4";
 let APK_VER = '';   // versione dell'APK Android (versionName di build.gradle); vuota nel browser
 setTimeout(() => { try{ const P = window.Capacitor && window.Capacitor.Plugins; if (P && P.App && P.App.getInfo) P.App.getInfo().then(i => { APK_VER = (i && i.version) || ''; document.querySelectorAll('.apk-ver').forEach(e => { e.textContent = APK_VER || 'web'; }); }).catch(() => {}); }catch(e){} }, 400);
 
@@ -1743,8 +1743,8 @@ function prepTrains(d, prev){
   const now = Date.now(), old = new Map(); ((prev && prev.trains) || []).forEach(o => { if (typeof o.pos === 'number') old.set(o.line + '|' + o.num, o.pos); });
   d.trains.forEach(t => { prepTrain(t, now); const p = livePos(t, now), o = old.get(t.line + '|' + t.num); t.pos = (typeof o === 'number' && typeof p === 'number') ? o : p; });
 }
-let ptrDown = false;   // dito sullo schermo: non ridisegno le frecce (altrimenti si perderebbe il tocco)
-['pointerdown', 'touchstart', 'mousedown'].forEach(ev => document.addEventListener(ev, () => { ptrDown = true; }, true));
+let ptrDown = false, ptrAt = 0;   // dito sullo schermo: non ridisegno le frecce (altrimenti si perderebbe il tocco); ptrAt: inizio del tocco
+['pointerdown', 'touchstart', 'mousedown'].forEach(ev => document.addEventListener(ev, () => { ptrDown = true; ptrAt = Date.now(); }, true));
 ['pointerup', 'pointercancel', 'touchend', 'touchcancel', 'mouseup'].forEach(ev => document.addEventListener(ev, () => { setTimeout(() => { ptrDown = false; }, 400); }, true));
 function paintHomeTrains(){
   const svg = document.querySelector('.linemap svg'); if (!svg) return;
@@ -1753,8 +1753,10 @@ function paintHomeTrains(){
   if (T.length){ const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.id = 'trg'; g.innerHTML = T.map(trainArrow).join(''); svg.appendChild(g); }
 }
 function animTrains(){   // ogni secondo: sposta le frecce secondo gli orari
-  const T = trainData && trainData.trains; if (!T || !T.length || ptrDown || document.hidden) return;
-  const now = Date.now(); let ch = false;
+  const now = Date.now();
+  if (ptrDown && now - ptrAt > 8000) ptrDown = false;   // se la fine del tocco va persa (elemento ridisegnato) non resta bloccato
+  const T = (trainData && trainData.trains) || []; if (ptrDown || document.hidden) return;
+  let ch = false;
   T.forEach(t => {
     const g = livePos(t, now); if (typeof g !== 'number') return;
     if (typeof t.pos !== 'number'){ t.pos = g; ch = true; return; }
@@ -2010,17 +2012,17 @@ function fitFsMap(svg){
 }
 /* ---------- grafico orario (stazioni in verticale, ora in orizzontale) + incroci previsti ---------- */
 let fsMode = 'map', gLine = null, gSel = -1, gAt = 0;
-const G = { W: 820, LM: 92, RM: 12, TOP: 28, RH: 22, PAST: 30, FUT: 90 };   // minuti di passato e di futuro mostrati
+const G = { W: 820, LM: 92, RM: 12, TOP: 28, RH: 22, PAST: 50, FUT: 70 };   // minuti di passato e di futuro mostrati
 function gPath(t, L, now){   // punti (ora, stazione) del treno: fermate gia' fatte, posizione attuale, fermate future (ritardo propagato)
   const S = t.stops; if (!S || !L.st) return null;
   const P = [];
-  S.forEach(s => { if (s.s) return; const x = stIndex(L, s.n); if (x >= 0) P.push({ x, tm: s.t || s.p || 0, r: !!s.r && (s.t || 0) <= now + 90000 }); });
+  S.forEach(s => { if (s.s) return; const x = stIndex(L, s.n); const tm = s.t || s.p; if (x >= 0 && tm) P.push({ x, tm, r: !!s.r && (s.t || 0) <= now + 90000 }); });
   if (P.length < 2) return null;
   let c = -1; P.forEach((q, k) => { if (q.r) c = k; });
   const pts = [];
-  for (let k = 0; k <= c; k++) pts.push({ tm: P[k].tm, x: P[k].x });
+  for (let k = 0; k <= c; k++) pts.push({ tm: Math.min(P[k].tm, now - (c - k + 1) * 1000), x: P[k].x });   // una fermata gia' fatta non sta a destra di «ora»
   if (c === P.length - 1) return { pts, nPast: pts.length };           // corsa conclusa su questa linea
-  if (c >= 0 && typeof t.pos === 'number') pts.push({ tm: now, x: t.pos });   // posizione attuale
+  if (c >= 0 && typeof t.pos === 'number') pts.push({ tm: now, x: (t.dir > 0 ? Math.max : Math.min)(t.pos, P[c].x) });   // posizione attuale, mai dietro l'ultima fermata fatta
   const nPast = pts.length, shift = Math.max(0, now + 30000 - P[c + 1].tm);   // se e' in ritardo sull'orario stimato, sposto avanti le fermate future
   for (let k = c + 1; k < P.length; k++) pts.push({ tm: P[k].tm + shift, x: P[k].x });
   for (let k = 1; k < pts.length; k++) if (pts[k].tm <= pts[k - 1].tm) pts[k].tm = pts[k - 1].tm + 1000;
@@ -2452,8 +2454,9 @@ async function loadTrains(force){
   trainBusy = true;
   try{
     const ctrl = new AbortController(), to = setTimeout(() => ctrl.abort(), 25000);
-    const r = await fetch(withAuth(API_URL + '?action=treni'), { signal: ctrl.signal }); clearTimeout(to);
-    const d = await r.json();
+    let d;
+    try{ const r = await fetch(withAuth(API_URL + '?action=treni'), { signal: ctrl.signal }); d = await r.json(); }
+    finally{ clearTimeout(to); }
     if (authBad(d)) throw new Error('accesso non valido');
     if (!d || !Array.isArray(d.trains)) throw new Error(d && d.error === 'Nessun input' ? 'script non aggiornato' : (d && d.error) || 'risposta non valida');
     const prevT = trainData && trainData.t;
